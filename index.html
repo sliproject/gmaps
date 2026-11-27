@@ -662,9 +662,19 @@ async function doLogin() {
   if (!email || !pass) { err.textContent = 'Isi email dan password.'; err.style.display='block'; return; }
   btn.innerHTML = '<span class="spinner"></span> Masuk...';
   btn.disabled = true;
-  const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+  try {
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+    console.log('Login result:', { data, error });
+    if (error) {
+      err.textContent = 'Error: ' + error.message;
+      err.style.display = 'block';
+    }
+  } catch(e) {
+    console.error('Login exception:', e);
+    err.textContent = 'Exception: ' + e.message;
+    err.style.display = 'block';
+  }
   btn.innerHTML = 'Masuk'; btn.disabled = false;
-  if (error) { err.textContent = error.message; err.style.display='block'; }
 }
 document.getElementById('pass-in').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
 
