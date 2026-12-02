@@ -1,197 +1,174 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Review Admin</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
-<style>
-  :root {
-    --bg: #f7f8fa;
-    --surface: #ffffff;
-    --border: #e3e6eb;
-    --text: #1a1d23;
-    --text-muted: #6b7280;
-    --primary: #2563eb;
-    --primary-hover: #1d4ed8;
-    --danger: #dc2626;
-    --danger-hover: #b91c1c;
-    --success: #16a34a;
-    --sidebar-w: 220px;
-    --radius: 10px;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Review Admin</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --border: #e3e6eb;
+      --text: #1a1d23;
+      --text-muted: #6b7280;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --success: #16a34a;
+      --warning: #d97706;
+      --sidebar-w: 220px;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
 
-  /* AUTH */
-  #auth-screen {
-    min-height: 100vh; display: flex; align-items: center; justify-content: center;
-  }
-  .auth-box {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
-    padding: 40px 36px; width: 360px; box-shadow: 0 4px 24px rgba(0,0,0,.07);
-  }
-  .auth-box h1 { font-size: 1.4rem; font-weight: 700; margin-bottom: 6px; }
-  .auth-box p { color: var(--text-muted); font-size: .9rem; margin-bottom: 28px; }
-  .field { margin-bottom: 16px; }
-  .field label { display: block; font-size: .82rem; font-weight: 600; margin-bottom: 6px; color: var(--text-muted); letter-spacing: .02em; }
-  .field input {
-    width: 100%; padding: 10px 13px; border: 1px solid var(--border);
-    border-radius: 8px; font-size: .95rem; outline: none; transition: border .15s;
-  }
-  .field input:focus { border-color: var(--primary); }
-  .btn-primary {
-    width: 100%; padding: 11px; background: var(--primary); color: #fff;
-    border: none; border-radius: 8px; font-size: .95rem; font-weight: 600;
-    cursor: pointer; transition: background .15s;
-  }
-  .btn-primary:hover { background: var(--primary-hover); }
-  #auth-error { color: var(--danger); font-size: .85rem; margin-top: 12px; min-height: 20px; }
+    /* AUTH */
+    #auth-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .auth-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 40px 36px; width: 360px; box-shadow: 0 4px 24px rgba(0,0,0,.07);
+    }
+    .auth-logo { font-size: 1.3rem; font-weight: 700; color: var(--primary); margin-bottom: 6px; }
+    .auth-box p { color: var(--text-muted); font-size: .9rem; margin-bottom: 28px; }
+    .field { margin-bottom: 16px; }
+    .field label { display: block; font-size: .82rem; font-weight: 600; margin-bottom: 6px; color: var(--text-muted); }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 10px 13px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: .95rem; outline: none; transition: border .15s;
+      background: #fff; color: var(--text); font-family: inherit;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,.08); }
+    .field textarea { resize: vertical; min-height: 80px; }
+    .field-hint { font-size: .8rem; color: var(--text-muted); margin-top: 5px; }
+    .btn-primary { width: 100%; padding: 11px; background: var(--primary); color: #fff; border: none; border-radius: 8px; font-size: .95rem; font-weight: 600; cursor: pointer; transition: background .15s; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    #auth-error { color: var(--danger); font-size: .85rem; margin-top: 12px; min-height: 20px; }
 
-  /* APP SHELL */
-  #app { display: none; min-height: 100vh; }
-  .sidebar {
-    position: fixed; top: 0; left: 0; bottom: 0; width: var(--sidebar-w);
-    background: var(--surface); border-right: 1px solid var(--border);
-    display: flex; flex-direction: column; z-index: 10;
-  }
-  .sidebar-brand {
-    padding: 22px 20px 16px; border-bottom: 1px solid var(--border);
-  }
-  .sidebar-brand .logo { font-size: 1.1rem; font-weight: 700; color: var(--primary); }
-  .sidebar-brand .role-badge {
-    display: inline-block; margin-top: 4px; padding: 2px 8px;
-    background: #eff6ff; color: var(--primary); border-radius: 20px;
-    font-size: .72rem; font-weight: 600;
-  }
-  .sidebar-nav { flex: 1; padding: 12px 10px; }
-  .nav-item {
-    display: flex; align-items: center; gap: 10px; padding: 9px 12px;
-    border-radius: 8px; cursor: pointer; font-size: .9rem; color: var(--text-muted);
-    transition: background .12s, color .12s; margin-bottom: 2px;
-  }
-  .nav-item:hover { background: #f0f4ff; color: var(--primary); }
-  .nav-item.active { background: #eff6ff; color: var(--primary); font-weight: 600; }
-  .nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
-  .sidebar-footer { padding: 14px 10px; border-top: 1px solid var(--border); }
-  .btn-logout {
-    width: 100%; padding: 9px; background: none; border: 1px solid var(--border);
-    border-radius: 8px; color: var(--text-muted); cursor: pointer; font-size: .88rem;
-    transition: background .12s;
-  }
-  .btn-logout:hover { background: #fff0f0; color: var(--danger); border-color: #fca5a5; }
+    /* APP SHELL */
+    #app { display: none; min-height: 100vh; }
+    .sidebar {
+      position: fixed; top: 0; left: 0; bottom: 0; width: var(--sidebar-w);
+      background: var(--surface); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; z-index: 10;
+    }
+    .sidebar-brand { padding: 22px 20px 16px; border-bottom: 1px solid var(--border); }
+    .sidebar-brand .logo { font-size: 1.1rem; font-weight: 700; color: var(--primary); }
+    .role-badge { display: inline-block; margin-top: 4px; padding: 2px 8px; background: #eff6ff; color: var(--primary); border-radius: 20px; font-size: .72rem; font-weight: 600; }
+    .role-badge.client-badge { background: #f0fdf4; color: var(--success); }
+    .sidebar-nav { flex: 1; padding: 12px 10px; overflow-y: auto; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+      border-radius: 8px; cursor: pointer; font-size: .9rem; color: var(--text-muted);
+      transition: background .12s, color .12s; margin-bottom: 2px; user-select: none;
+    }
+    .nav-item:hover { background: #f0f4ff; color: var(--primary); }
+    .nav-item.active { background: #eff6ff; color: var(--primary); font-weight: 600; }
+    .nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
+    .nav-badge { margin-left: auto; background: #ef4444; color: #fff; border-radius: 20px; font-size: .68rem; font-weight: 700; padding: 1px 7px; display: none; }
+    .sidebar-footer { padding: 14px 10px; border-top: 1px solid var(--border); }
+    .btn-logout { width: 100%; padding: 9px; background: none; border: 1px solid var(--border); border-radius: 8px; color: var(--text-muted); cursor: pointer; font-size: .88rem; transition: background .12s; }
+    .btn-logout:hover { background: #fff0f0; color: var(--danger); border-color: #fca5a5; }
 
-  /* MAIN */
-  .main { margin-left: var(--sidebar-w); padding: 32px; min-height: 100vh; }
-  .page { display: none; }
-  .page.active { display: block; }
-  .page-header { margin-bottom: 28px; }
-  .page-header h2 { font-size: 1.5rem; font-weight: 700; }
-  .page-header p { color: var(--text-muted); font-size: .9rem; margin-top: 4px; }
+    /* MAIN */
+    .main { margin-left: var(--sidebar-w); padding: 32px; min-height: 100vh; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .page-header { margin-bottom: 28px; }
+    .page-header h2 { font-size: 1.5rem; font-weight: 700; }
+    .page-header p { color: var(--text-muted); font-size: .9rem; margin-top: 4px; }
 
-  /* STATS */
-  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 32px; }
-  .stat-card {
-    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 20px; display: flex; flex-direction: column; gap: 6px;
-  }
-  .stat-label { font-size: .78rem; color: var(--text-muted); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-  .stat-value { font-size: 2rem; font-weight: 700; color: var(--primary); }
+    /* STATS */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-bottom: 32px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    .stat-label { font-size: .78rem; color: var(--text-muted); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+    .stat-value { font-size: 2rem; font-weight: 700; color: var(--primary); margin-top: 4px; }
 
-  /* TABLE */
-  .card {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius); overflow: hidden;
-  }
-  .card-header {
-    padding: 16px 20px; border-bottom: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: space-between;
-  }
-  .card-header h3 { font-size: 1rem; font-weight: 600; }
-  table { width: 100%; border-collapse: collapse; }
-  th {
-    text-align: left; padding: 11px 16px; font-size: .78rem; font-weight: 600;
-    color: var(--text-muted); letter-spacing: .04em; text-transform: uppercase;
-    border-bottom: 1px solid var(--border); background: #fafbfc;
-  }
-  td { padding: 13px 16px; font-size: .9rem; border-bottom: 1px solid #f3f4f6; }
-  tr:last-child td { border-bottom: none; }
-  tr:hover td { background: #fafbff; }
-  .empty-row td { text-align: center; color: var(--text-muted); padding: 32px; }
+    /* CARD / TABLE */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 24px; }
+    .card-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .card-header h3 { font-size: 1rem; font-weight: 600; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; padding: 11px 16px; font-size: .78rem; font-weight: 600; color: var(--text-muted); letter-spacing: .04em; text-transform: uppercase; border-bottom: 1px solid var(--border); background: #fafbfc; white-space: nowrap; }
+    td { padding: 12px 16px; font-size: .9rem; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fafbff; }
+    .empty-row td { text-align: center; color: var(--text-muted); padding: 36px; }
 
-  /* BADGES */
-  .badge {
-    display: inline-block; padding: 2px 10px; border-radius: 20px;
-    font-size: .75rem; font-weight: 600;
-  }
-  .badge-admin { background: #eff6ff; color: var(--primary); }
-  .badge-client { background: #f0fdf4; color: var(--success); }
+    /* BADGES */
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: .75rem; font-weight: 600; }
+    .badge-admin  { background: #eff6ff; color: var(--primary); }
+    .badge-client { background: #f0fdf4; color: var(--success); }
+    .badge-pending  { background: #fef3c7; color: var(--warning); }
+    .badge-approved { background: #dcfce7; color: var(--success); }
+    .badge-rejected { background: #fee2e2; color: var(--danger); }
 
-  /* BUTTONS */
-  .btn { padding: 7px 14px; border-radius: 7px; font-size: .85rem; font-weight: 600; cursor: pointer; border: none; transition: background .12s; }
-  .btn-sm { padding: 5px 11px; font-size: .8rem; }
-  .btn-blue { background: var(--primary); color: #fff; }
-  .btn-blue:hover { background: var(--primary-hover); }
-  .btn-red { background: var(--danger); color: #fff; }
-  .btn-red:hover { background: var(--danger-hover); }
-  .btn-outline { background: none; border: 1px solid var(--border); color: var(--text); }
-  .btn-outline:hover { background: #f3f4f6; }
-  .btn-green { background: var(--success); color: #fff; }
+    /* BUTTONS */
+    .btn { padding: 7px 14px; border-radius: 7px; font-size: .85rem; font-weight: 600; cursor: pointer; border: none; transition: background .12s; white-space: nowrap; }
+    .btn-sm { padding: 5px 10px; font-size: .78rem; }
+    .btn-xs { padding: 3px 8px; font-size: .75rem; }
+    .btn-blue    { background: var(--primary); color: #fff; }
+    .btn-blue:hover { background: var(--primary-hover); }
+    .btn-red     { background: var(--danger); color: #fff; }
+    .btn-red:hover  { background: var(--danger-hover); }
+    .btn-green   { background: var(--success); color: #fff; }
+    .btn-green:hover { background: #15803d; }
+    .btn-yellow  { background: #f59e0b; color: #fff; }
+    .btn-yellow:hover { background: #d97706; }
+    .btn-outline { background: none; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: #f3f4f6; }
+    .btn-link    { background: none; border: none; color: var(--primary); text-decoration: underline; cursor: pointer; font-size: .85rem; }
+    .actions { display: flex; gap: 5px; flex-wrap: wrap; }
 
-  /* MODAL */
-  .modal-overlay {
-    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35);
-    z-index: 100; align-items: center; justify-content: center;
-  }
-  .modal-overlay.open { display: flex; }
-  .modal {
-    background: var(--surface); border-radius: 14px; padding: 32px;
-    width: 440px; max-width: 95vw; max-height: 90vh; overflow-y: auto;
-    box-shadow: 0 8px 40px rgba(0,0,0,.18);
-  }
-  .modal h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 20px; }
-  .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
-  .modal-error { color: var(--danger); font-size: .85rem; margin-top: 8px; min-height: 18px; }
+    /* MODAL */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--surface); border-radius: 14px; padding: 32px; width: 460px; max-width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 8px 40px rgba(0,0,0,.18); position: relative; }
+    .modal-wide { width: 600px; }
+    .modal h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 20px; }
+    .modal-close { position: absolute; top: 16px; right: 16px; background: #f1f5f9; border: none; border-radius: 6px; width: 28px; height: 28px; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+    .modal-close:hover { background: #e2e8f0; }
+    .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+    .modal-error { color: var(--danger); font-size: .85rem; margin-top: 8px; min-height: 18px; }
+    .detail-row { display: flex; gap: 8px; margin-bottom: 10px; font-size: .88rem; }
+    .detail-label { font-weight: 600; color: var(--text-muted); min-width: 100px; flex-shrink: 0; }
 
-  /* QR */
-  .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 12px; }
-  .qr-wrap canvas { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #fff; }
-  .qr-link { font-size: .82rem; color: var(--text-muted); word-break: break-all; text-align: center; }
+    /* QR */
+    .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 12px; }
+    .qr-wrap canvas { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #fff; }
+    .qr-link { font-size: .82rem; color: var(--text-muted); word-break: break-all; text-align: center; max-width: 300px; }
 
-  /* ACTION BTNS in table */
-  .actions { display: flex; gap: 6px; }
+    /* CLIENT INFO CARD */
+    .loc-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; margin-bottom: 16px; }
+    .loc-card h3 { font-size: 1rem; font-weight: 600; margin-bottom: 8px; }
+    .loc-card .loc-url { font-size: .85rem; color: var(--primary); word-break: break-all; display: block; margin-bottom: 14px; }
 
-  /* TOAST */
-  #toast {
-    position: fixed; bottom: 24px; right: 24px; background: #1a1d23; color: #fff;
-    padding: 12px 20px; border-radius: 10px; font-size: .9rem;
-    opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 999;
-  }
-  #toast.show { opacity: 1; pointer-events: auto; }
+    /* TOAST */
+    #toast { position: fixed; bottom: 24px; right: 24px; background: #1a1d23; color: #fff; padding: 12px 20px; border-radius: 10px; font-size: .9rem; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 999; max-width: 320px; }
+    #toast.show { opacity: 1; pointer-events: auto; }
 
-  /* CLIENT DASHBOARD */
-  .client-info-card {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius); padding: 24px; margin-bottom: 24px;
-  }
-  .client-info-card h3 { font-size: 1rem; font-weight: 600; margin-bottom: 16px; }
+    /* SEARCH */
+    .search-bar { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: .88rem; outline: none; min-width: 200px; }
+    .search-bar:focus { border-color: var(--primary); }
 
-  @media (max-width: 700px) {
-    .sidebar { width: 56px; }
-    .sidebar-brand .logo, .sidebar-brand .role-badge, .nav-item span { display: none; }
-    .nav-item { justify-content: center; }
-    .main { margin-left: 56px; padding: 16px; }
-    .modal { padding: 20px; }
-  }
-</style>
+    @media (max-width: 700px) {
+      .sidebar { width: 56px; }
+      .sidebar-brand .logo, .sidebar-brand .role-badge, .nav-item span, .nav-badge, .btn-logout span { display: none; }
+      .nav-item { justify-content: center; }
+      .main { margin-left: 56px; padding: 16px; }
+      .modal { padding: 20px; }
+    }
+  </style>
 </head>
 <body>
 
 <!-- AUTH -->
 <div id="auth-screen">
   <div class="auth-box">
-    <h1>Review Admin</h1>
+    <div class="auth-logo">⭐ ReviewAdmin</div>
     <p>Masuk ke dasbor pengelolaan ulasan bisnis.</p>
     <div class="field">
       <label>Email</label>
@@ -208,7 +185,6 @@
 
 <!-- APP -->
 <div id="app">
-  <!-- SIDEBAR -->
   <aside class="sidebar">
     <div class="sidebar-brand">
       <div class="logo">⭐ ReviewAdmin</div>
@@ -216,175 +192,237 @@
     </div>
     <nav class="sidebar-nav" id="sidebar-nav"></nav>
     <div class="sidebar-footer">
-      <button class="btn-logout" onclick="doLogout()">Keluar</button>
+      <button class="btn-logout" onclick="doLogout()"><span>Keluar</span></button>
     </div>
   </aside>
 
-  <!-- MAIN -->
   <main class="main">
 
     <!-- ADMIN: Dashboard -->
     <div class="page" id="page-dashboard">
-      <div class="page-header">
-        <h2>Dasbor</h2>
-        <p>Ringkasan data sistem.</p>
-      </div>
+      <div class="page-header"><h2>Dasbor</h2><p>Ringkasan data sistem.</p></div>
       <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-label">Total Lokasi</div>
-          <div class="stat-value" id="stat-lokasi">—</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Total Client</div>
-          <div class="stat-value" id="stat-client">—</div>
-        </div>
+        <div class="stat-card"><div class="stat-label">Total Lokasi</div><div class="stat-value" id="stat-lokasi">—</div></div>
+        <div class="stat-card"><div class="stat-label">Total Client</div><div class="stat-value" id="stat-client">—</div></div>
+        <div class="stat-card"><div class="stat-label">Pending</div><div class="stat-value" id="stat-pending" style="color:var(--warning)">—</div></div>
       </div>
       <div class="card">
         <div class="card-header"><h3>Lokasi Terbaru</h3></div>
-        <table>
-          <thead><tr><th>Nama Bisnis</th><th>Link Review</th><th>QR</th></tr></thead>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Nama Bisnis</th><th>Link Maps</th><th>QR</th></tr></thead>
           <tbody id="tbl-recent"></tbody>
-        </table>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- ADMIN: Submissions -->
+    <div class="page" id="page-submissions">
+      <div class="page-header"><h2>Submissions</h2><p>Pendaftaran masuk dari pelanggan via halaman publik.</p></div>
+      <div class="card">
+        <div class="card-header">
+          <h3>Semua Submission</h3>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <select id="filter-status" class="search-bar" onchange="loadSubmissions()" style="min-width:130px">
+              <option value="">Semua Status</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+            <input class="search-bar" id="search-sub" placeholder="Cari nama / email…" oninput="filterSubmissions()" />
+          </div>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Nama Bisnis</th><th>Kontak</th><th>Email</th><th>HP</th><th>Status</th><th>Tanggal</th><th>Aksi</th></tr></thead>
+          <tbody id="tbl-submissions"></tbody>
+        </table></div>
       </div>
     </div>
 
     <!-- ADMIN: Kelola Lokasi -->
     <div class="page" id="page-lokasi">
-      <div class="page-header">
-        <h2>Kelola Lokasi</h2>
-        <p>Tambah dan kelola lokasi bisnis beserta QR ulasannya.</p>
-      </div>
+      <div class="page-header"><h2>Kelola Lokasi</h2><p>Tambah dan kelola lokasi bisnis beserta QR ulasannya.</p></div>
       <div class="card">
         <div class="card-header">
           <h3>Semua Lokasi</h3>
           <button class="btn btn-blue" onclick="openModalLokasi()">+ Tambah Lokasi</button>
         </div>
-        <table>
-          <thead><tr><th>Nama Bisnis</th><th>Pemilik</th><th>Link Review</th><th>Aksi</th></tr></thead>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Nama Bisnis</th><th>Pemilik</th><th>Link Maps</th><th>Aksi</th></tr></thead>
           <tbody id="tbl-lokasi"></tbody>
-        </table>
+        </table></div>
       </div>
     </div>
 
     <!-- ADMIN: Kelola Client -->
     <div class="page" id="page-client">
-      <div class="page-header">
-        <h2>Kelola Client</h2>
-        <p>Buat dan kelola akun client yang bisa login ke dasbor.</p>
-      </div>
+      <div class="page-header"><h2>Kelola Client</h2><p>Buat dan kelola akun client yang bisa login ke dasbor.</p></div>
       <div class="card">
         <div class="card-header">
           <h3>Semua Client</h3>
           <button class="btn btn-blue" onclick="openModalClient()">+ Tambah Client</button>
         </div>
-        <table>
-          <thead><tr><th>Nama</th><th>Email</th><th>Lokasi</th><th>Aksi</th></tr></thead>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Nama</th><th>Lokasi</th><th>Aksi</th></tr></thead>
           <tbody id="tbl-client"></tbody>
-        </table>
+        </table></div>
       </div>
     </div>
 
-    <!-- CLIENT: Dasbor Client -->
+    <!-- CLIENT: Home -->
     <div class="page" id="page-client-home">
-      <div class="page-header">
-        <h2>Halo, <span id="client-name">—</span> 👋</h2>
-        <p>Kelola lokasi bisnis dan QR ulasan Anda di sini.</p>
-      </div>
+      <div class="page-header"><h2>Halo, <span id="client-name">—</span> 👋</h2><p>Kelola lokasi bisnis dan QR ulasan Anda di sini.</p></div>
       <div id="client-locations-wrap"></div>
     </div>
 
   </main>
 </div>
 
-<!-- MODAL: Tambah/Edit Lokasi -->
+<!-- ═══════════════ MODALS ═══════════════ -->
+
+<!-- Modal: Tambah/Edit Lokasi -->
 <div class="modal-overlay" id="modal-lokasi">
   <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-lokasi')">✕</button>
     <h3 id="modal-lokasi-title">Tambah Lokasi</h3>
-    <div class="field">
-      <label>Nama Bisnis</label>
-      <input type="text" id="f-nama" placeholder="Warung Bu Siti" />
-    </div>
-    <div class="field">
-      <label>Link Google Maps Review</label>
-      <input type="url" id="f-link" placeholder="https://g.page/r/..." />
-    </div>
+    <div class="field"><label>Nama Bisnis</label><input type="text" id="f-nama" placeholder="Warung Bu Siti" /></div>
+    <div class="field"><label>Link Google Maps / Review</label><input type="url" id="f-link" placeholder="https://maps.app.goo.gl/..." /></div>
     <div class="field" id="f-owner-wrap">
       <label>Assign ke Client (opsional)</label>
-      <select id="f-owner" style="width:100%;padding:10px 13px;border:1px solid var(--border);border-radius:8px;font-size:.95rem;">
-        <option value="">— Pilih Client —</option>
-      </select>
+      <select id="f-owner"><option value="">— Pilih Client —</option></select>
     </div>
     <div class="modal-error" id="modal-lokasi-err"></div>
     <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModalLokasi()">Batal</button>
+      <button class="btn btn-outline" onclick="closeModal('modal-lokasi')">Batal</button>
       <button class="btn btn-blue" onclick="saveLokasi()">Simpan</button>
     </div>
   </div>
 </div>
 
-<!-- MODAL: Tambah Client -->
+<!-- Modal: Tambah Client -->
 <div class="modal-overlay" id="modal-client">
   <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-client')">✕</button>
     <h3>Tambah Client Baru</h3>
+    <div class="field"><label>Nama Tampilan</label><input type="text" id="fc-nama" placeholder="Nama bisnis / pemilik" /></div>
+    <div class="field"><label>Email Client</label><input type="email" id="fc-email" placeholder="client@email.com" /></div>
     <div class="field">
-      <label>Nama Tampilan</label>
-      <input type="text" id="fc-nama" placeholder="Nama bisnis / pemilik" />
-    </div>
-    <div class="field">
-      <label>Email Client</label>
-      <input type="email" id="fc-email" placeholder="client@email.com" />
-    </div>
-    <div class="field">
-      <label>Password (akan diberikan ke client)</label>
-      <input type="text" id="fc-pass" placeholder="Min. 8 karakter" />
+      <label>Password (berikan ke client)</label>
+      <input type="text" id="fc-pass" placeholder="Min. 6 karakter" />
+      <div class="field-hint">Client akan login dengan email & password ini.</div>
     </div>
     <div class="modal-error" id="modal-client-err"></div>
     <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModalClient()">Batal</button>
+      <button class="btn btn-outline" onclick="closeModal('modal-client')">Batal</button>
       <button class="btn btn-blue" onclick="saveClient()">Buat Akun</button>
     </div>
   </div>
 </div>
 
-<!-- MODAL: QR Code -->
+<!-- Modal: QR Code -->
 <div class="modal-overlay" id="modal-qr">
   <div class="modal" style="text-align:center">
+    <button class="modal-close" onclick="closeModal('modal-qr')">✕</button>
     <h3 id="qr-title">QR Code</h3>
     <div class="qr-wrap">
       <canvas id="qr-canvas"></canvas>
       <div class="qr-link" id="qr-link-text"></div>
     </div>
     <div class="modal-footer" style="justify-content:center;margin-top:20px">
-      <button class="btn btn-outline" onclick="closeModalQR()">Tutup</button>
-      <button class="btn btn-green" onclick="downloadQR()">Download QR</button>
+      <button class="btn btn-outline" onclick="closeModal('modal-qr')">Tutup</button>
+      <button class="btn btn-green" onclick="downloadQR()">⬇ Download QR</button>
     </div>
   </div>
 </div>
 
-<!-- TOAST -->
+<!-- Modal: Detail Submission -->
+<div class="modal-overlay" id="modal-sub-detail">
+  <div class="modal modal-wide">
+    <button class="modal-close" onclick="closeModal('modal-sub-detail')">✕</button>
+    <h3>Detail Submission</h3>
+    <div id="sub-detail-body"></div>
+    <div class="field" style="margin-top:16px">
+      <label>Link Review Google (untuk QR) — isi/edit jika perlu</label>
+      <input type="url" id="sub-review-url" placeholder="https://g.page/r/..." />
+      <div class="field-hint">Ini bisa sama dengan share link, atau URL review khusus dari Google Maps.</div>
+    </div>
+    <div class="modal-error" id="sub-detail-err"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-sub-detail')">Tutup</button>
+      <button class="btn btn-blue" onclick="saveSubReviewUrl()">💾 Simpan Link Review</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Approve Submission -->
+<div class="modal-overlay" id="modal-approve">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-approve')">✕</button>
+    <h3>✅ Approve & Buat Akun Client</h3>
+    <input type="hidden" id="approve-sub-id" />
+    <input type="hidden" id="approve-biz-name" />
+    <input type="hidden" id="approve-maps-url" />
+    <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 14px;margin-bottom:16px;font-size:.88rem;color:#166534">
+      Setelah approve, akun login akan otomatis dibuat dan lokasi akan muncul di dashboard client.
+    </div>
+    <div class="field"><label>Nama Tampilan Client</label><input type="text" id="approve-name" placeholder="Nama pemilik / bisnis" /></div>
+    <div class="field"><label>Email Client</label><input type="email" id="approve-email" placeholder="email@domain.com" /></div>
+    <div class="field">
+      <label>Password Client</label>
+      <input type="text" id="approve-pass" placeholder="Min. 6 karakter" />
+      <div class="field-hint">Berikan password ini kepada client untuk login.</div>
+    </div>
+    <div class="field">
+      <label>Link Review / Maps (untuk QR)</label>
+      <input type="url" id="approve-review-url" placeholder="https://maps.app.goo.gl/..." />
+    </div>
+    <div class="modal-error" id="modal-approve-err"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-approve')">Batal</button>
+      <button class="btn btn-green" onclick="doApprove()">✅ Buat Akun & Approve</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Reject Submission -->
+<div class="modal-overlay" id="modal-reject">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-reject')">✕</button>
+    <h3>❌ Reject Submission</h3>
+    <input type="hidden" id="reject-sub-id" />
+    <div class="field">
+      <label>Alasan / Catatan (opsional)</label>
+      <textarea id="reject-notes" placeholder="Contoh: Data tidak lengkap, link tidak valid, dsb."></textarea>
+    </div>
+    <div class="modal-error" id="modal-reject-err"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-reject')">Batal</button>
+      <button class="btn btn-red" onclick="doReject()">❌ Reject</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script>
-// ===================== CONFIG =====================
-const SUPA_URL = 'https://hispospcvpzlxmzktdze.supabase.co';
-const SUPA_KEY = 'sb_publishable_EaDQx6bdx2euu8tQuQjmuQ_rEdeAK14';
-const EDGE_FN_URL = SUPA_URL + '/functions/v1/create-client';
-// Service role key HANYA dipakai di Edge Function (server), tidak di sini
+// ═══════════════ CONFIG ═══════════════
+const SUPA_URL     = 'https://hispospcvpzlxmzktdze.supabase.co';
+const SUPA_KEY     = 'sb_publishable_EaDQx6bdx2euu8tQuQjmuQ_rEdeAK14';
+const EDGE_FN_URL  = SUPA_URL + '/functions/v1/create-client';
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
 
-// ===================== STATE =====================
+// ═══════════════ STATE ═══════════════
 let currentUser = null;
 let currentRole = null;
 let editLokasiId = null;
 let allClients = [];
+let allSubmissions = [];
+let currentSubId = null;
 
-// ===================== INIT =====================
+// ═══════════════ INIT ═══════════════
 async function init() {
   const { data: { session } } = await sb.auth.getSession();
-  if (session) {
-    await onLogin(session.user);
-  }
+  if (session) await onLogin(session.user);
   sb.auth.onAuthStateChange(async (_e, session) => {
     if (session) await onLogin(session.user);
     else showAuth();
@@ -400,7 +438,9 @@ async function onLogin(user) {
     return;
   }
   currentRole = profile.role;
-  document.getElementById('role-badge').textContent = currentRole === 'admin' ? 'Admin' : 'Client';
+  const badge = document.getElementById('role-badge');
+  badge.textContent = currentRole === 'admin' ? 'Admin' : 'Client';
+  badge.className = 'role-badge' + (currentRole !== 'admin' ? ' client-badge' : '');
   document.getElementById('auth-screen').style.display = 'none';
   document.getElementById('app').style.display = 'block';
   buildNav();
@@ -420,40 +460,36 @@ function showAuth() {
   currentUser = null; currentRole = null;
 }
 
-// ===================== AUTH =====================
+// ═══════════════ AUTH ═══════════════
 async function doLogin() {
   const email = document.getElementById('email').value.trim();
-  const pass = document.getElementById('password').value;
+  const pass  = document.getElementById('password').value;
   showAuthError('');
   if (!email || !pass) { showAuthError('Isi email dan password.'); return; }
   const { error } = await sb.auth.signInWithPassword({ email, password: pass });
   if (error) showAuthError(error.message === 'Invalid login credentials' ? 'Email atau password salah.' : error.message);
 }
+async function doLogout() { await sb.auth.signOut(); }
+function showAuthError(msg) { document.getElementById('auth-error').textContent = msg; }
 
-async function doLogout() {
-  await sb.auth.signOut();
-}
-
-function showAuthError(msg) {
-  document.getElementById('auth-error').textContent = msg;
-}
-
-// ===================== NAV =====================
+// ═══════════════ NAV ═══════════════
 const ADMIN_MENUS = [
-  { id: 'dashboard', label: 'Dasbor', icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>` },
-  { id: 'lokasi', label: 'Kelola Lokasi', icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>` },
-  { id: 'client', label: 'Kelola Client', icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>` },
+  { id: 'dashboard',   label: 'Dasbor',         icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>' },
+  { id: 'submissions', label: 'Submissions',     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>', badge: 'badge-pending' },
+  { id: 'lokasi',      label: 'Kelola Lokasi',   icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>' },
+  { id: 'client',      label: 'Kelola Client',   icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>' },
 ];
 const CLIENT_MENUS = [
-  { id: 'client-home', label: 'Lokasi Saya', icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>` },
+  { id: 'client-home', label: 'Lokasi Saya', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>' },
 ];
 
 function buildNav() {
   const menus = currentRole === 'admin' ? ADMIN_MENUS : CLIENT_MENUS;
-  const nav = document.getElementById('sidebar-nav');
-  nav.innerHTML = menus.map(m => `
+  document.getElementById('sidebar-nav').innerHTML = menus.map(m => `
     <div class="nav-item" id="nav-${m.id}" onclick="showPage('${m.id}')">
-      ${m.icon}<span>${m.label}</span>
+      ${m.icon}
+      <span>${m.label}</span>
+      ${m.badge ? `<span class="nav-badge" id="${m.badge}">0</span>` : ''}
     </div>`).join('');
 }
 
@@ -464,52 +500,203 @@ function showPage(id) {
   if (page) page.classList.add('active');
   const nav = document.getElementById('nav-' + id);
   if (nav) nav.classList.add('active');
-
-  // Load data on page switch
-  if (id === 'lokasi') loadLokasi();
-  if (id === 'client') loadClients();
+  if (id === 'lokasi')      loadLokasi();
+  if (id === 'client')      loadClients();
+  if (id === 'submissions') loadSubmissions();
 }
 
-// ===================== ADMIN DASHBOARD =====================
+// ═══════════════ ADMIN DASHBOARD ═══════════════
 async function loadDashboard() {
-  const [{ count: cLok }, { count: cCli }] = await Promise.all([
+  const [{ count: cLok }, { count: cCli }, { count: cPend }] = await Promise.all([
     sb.from('locations').select('*', { count: 'exact', head: true }),
     sb.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'client'),
+    sb.from('submissions').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
   ]);
-  document.getElementById('stat-lokasi').textContent = cLok ?? 0;
-  document.getElementById('stat-client').textContent = cCli ?? 0;
+  document.getElementById('stat-lokasi').textContent  = cLok  ?? 0;
+  document.getElementById('stat-client').textContent  = cCli  ?? 0;
+  document.getElementById('stat-pending').textContent = cPend ?? 0;
+
+  // Update badge
+  const badge = document.getElementById('badge-pending');
+  if (badge) {
+    badge.textContent = cPend ?? 0;
+    badge.style.display = (cPend && cPend > 0) ? 'inline' : 'none';
+  }
 
   const { data: lokasi } = await sb.from('locations').select('*').order('created_at', { ascending: false }).limit(5);
   const tbody = document.getElementById('tbl-recent');
   if (!lokasi || lokasi.length === 0) {
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="3">Belum ada lokasi.</td></tr>`;
-    return;
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="3">Belum ada lokasi.</td></tr>`; return;
   }
   tbody.innerHTML = lokasi.map(l => `
     <tr>
       <td><strong>${esc(l.name)}</strong></td>
-      <td><a href="${esc(l.review_url)}" target="_blank" style="color:var(--primary);font-size:.85rem">Buka Link</a></td>
-      <td><button class="btn btn-sm btn-outline" onclick="showQR('${esc(l.review_url)}','${esc(l.name)}')">📱 QR</button></td>
+      <td><a href="${esc(l.maps_url)}" target="_blank" style="color:var(--primary);font-size:.85rem">Buka Link ↗</a></td>
+      <td><button class="btn btn-sm btn-outline" onclick="showQR('${esc(l.maps_url)}','${esc(l.name)}')">📱 QR</button></td>
     </tr>`).join('');
 }
 
-// ===================== ADMIN LOKASI =====================
+// ═══════════════ SUBMISSIONS ═══════════════
+async function loadSubmissions() {
+  const statusFilter = document.getElementById('filter-status')?.value || '';
+  let query = sb.from('submissions').select('*').order('created_at', { ascending: false });
+  if (statusFilter) query = query.eq('status', statusFilter);
+  const { data, error } = await query;
+  if (error) { document.getElementById('tbl-submissions').innerHTML = `<tr class="empty-row"><td colspan="7">Error: ${error.message}</td></tr>`; return; }
+  allSubmissions = data || [];
+  renderSubmissions(allSubmissions);
+}
+
+function filterSubmissions() {
+  const q = (document.getElementById('search-sub')?.value || '').toLowerCase();
+  if (!q) { renderSubmissions(allSubmissions); return; }
+  renderSubmissions(allSubmissions.filter(s =>
+    (s.business_name||'').toLowerCase().includes(q) ||
+    (s.contact_email||'').toLowerCase().includes(q) ||
+    (s.contact_name||'').toLowerCase().includes(q)
+  ));
+}
+
+function renderSubmissions(data) {
+  const tbody = document.getElementById('tbl-submissions');
+  if (!data || data.length === 0) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="7">Tidak ada submission.</td></tr>`; return;
+  }
+  tbody.innerHTML = data.map(s => `
+    <tr>
+      <td><strong>${esc(s.business_name)}</strong></td>
+      <td>${esc(s.contact_name)}</td>
+      <td style="font-size:.82rem">${esc(s.contact_email)}</td>
+      <td style="font-size:.82rem">${esc(s.contact_phone||'—')}</td>
+      <td><span class="badge badge-${s.status}">${s.status}</span></td>
+      <td style="font-size:.8rem;color:var(--text-muted)">${new Date(s.created_at).toLocaleDateString('id-ID')}</td>
+      <td>
+        <div class="actions">
+          <button class="btn btn-xs btn-outline" onclick="openSubDetail('${s.id}')">👁 Detail</button>
+          ${s.status === 'pending' ? `
+            <button class="btn btn-xs btn-green" onclick="openApprove('${s.id}')">✅</button>
+            <button class="btn btn-xs btn-red"   onclick="openReject('${s.id}')">❌</button>
+          ` : ''}
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+function openSubDetail(id) {
+  const s = allSubmissions.find(x => x.id === id);
+  if (!s) return;
+  currentSubId = id;
+  document.getElementById('sub-detail-body').innerHTML = `
+    <div class="detail-row"><span class="detail-label">Nama Bisnis</span><span>${esc(s.business_name)}</span></div>
+    <div class="detail-row"><span class="detail-label">Share Link</span><a href="${esc(s.share_link)}" target="_blank" style="color:var(--primary);word-break:break-all;font-size:.85rem">${esc(s.share_link)}</a></div>
+    <div class="detail-row"><span class="detail-label">Nama Kontak</span><span>${esc(s.contact_name)}</span></div>
+    <div class="detail-row"><span class="detail-label">Email</span><span>${esc(s.contact_email)}</span></div>
+    <div class="detail-row"><span class="detail-label">HP</span><span>${esc(s.contact_phone||'—')}</span></div>
+    <div class="detail-row"><span class="detail-label">Status</span><span class="badge badge-${s.status}">${s.status}</span></div>
+    ${s.notes ? `<div class="detail-row"><span class="detail-label">Catatan</span><span>${esc(s.notes)}</span></div>` : ''}
+    <div class="detail-row"><span class="detail-label">Tanggal</span><span>${new Date(s.created_at).toLocaleString('id-ID')}</span></div>
+  `;
+  document.getElementById('sub-review-url').value = s.review_url || s.share_link || '';
+  document.getElementById('sub-detail-err').textContent = '';
+  openModal('modal-sub-detail');
+}
+
+async function saveSubReviewUrl() {
+  const url = document.getElementById('sub-review-url').value.trim();
+  if (!url) { document.getElementById('sub-detail-err').textContent = 'URL tidak boleh kosong.'; return; }
+  const { error } = await sb.from('submissions').update({ review_url: url }).eq('id', currentSubId);
+  if (error) { document.getElementById('sub-detail-err').textContent = error.message; return; }
+  // Update local cache
+  const idx = allSubmissions.findIndex(x => x.id === currentSubId);
+  if (idx >= 0) allSubmissions[idx].review_url = url;
+  toast('Link review disimpan.');
+  closeModal('modal-sub-detail');
+}
+
+function openApprove(id) {
+  const s = allSubmissions.find(x => x.id === id);
+  if (!s) return;
+  document.getElementById('approve-sub-id').value    = id;
+  document.getElementById('approve-biz-name').value  = s.business_name;
+  document.getElementById('approve-maps-url').value  = s.review_url || s.share_link || '';
+  document.getElementById('approve-name').value      = s.contact_name || '';
+  document.getElementById('approve-email').value     = s.contact_email || '';
+  document.getElementById('approve-pass').value      = '';
+  document.getElementById('approve-review-url').value = s.review_url || s.share_link || '';
+  document.getElementById('modal-approve-err').textContent = '';
+  openModal('modal-approve');
+}
+
+async function doApprove() {
+  const sub_id     = document.getElementById('approve-sub-id').value;
+  const biz_name   = document.getElementById('approve-biz-name').value;
+  const disp_name  = document.getElementById('approve-name').value.trim();
+  const email      = document.getElementById('approve-email').value.trim();
+  const password   = document.getElementById('approve-pass').value;
+  const maps_url   = document.getElementById('approve-review-url').value.trim();
+  const errEl      = document.getElementById('modal-approve-err');
+
+  if (!disp_name) { errEl.textContent = 'Nama tampilan wajib diisi.'; return; }
+  if (!email)     { errEl.textContent = 'Email wajib diisi.'; return; }
+  if (password.length < 6) { errEl.textContent = 'Password minimal 6 karakter.'; return; }
+  if (!maps_url)  { errEl.textContent = 'Link review wajib diisi.'; return; }
+
+  errEl.textContent = '⏳ Membuat akun...';
+
+  const { data: { session } } = await sb.auth.getSession();
+  try {
+    const res = await fetch(EDGE_FN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token },
+      body: JSON.stringify({ email, password, display_name: disp_name, biz_name, maps_url, submission_id: sub_id }),
+    });
+    const json = await res.json();
+    if (!res.ok) { errEl.textContent = json.error || 'Gagal buat akun.'; return; }
+    closeModal('modal-approve');
+    toast('✅ Akun client berhasil dibuat & submission di-approve!');
+    loadSubmissions();
+    loadDashboard();
+  } catch (e) {
+    errEl.textContent = 'Gagal terhubung: ' + e.message;
+  }
+}
+
+function openReject(id) {
+  document.getElementById('reject-sub-id').value      = id;
+  document.getElementById('reject-notes').value       = '';
+  document.getElementById('modal-reject-err').textContent = '';
+  openModal('modal-reject');
+}
+
+async function doReject() {
+  const id    = document.getElementById('reject-sub-id').value;
+  const notes = document.getElementById('reject-notes').value.trim();
+  const errEl = document.getElementById('modal-reject-err');
+  const { error } = await sb.from('submissions').update({ status: 'rejected', notes }).eq('id', id);
+  if (error) { errEl.textContent = error.message; return; }
+  closeModal('modal-reject');
+  toast('Submission di-reject.');
+  loadSubmissions();
+  loadDashboard();
+}
+
+// ═══════════════ KELOLA LOKASI ═══════════════
 async function loadLokasi() {
   const { data, error } = await sb.from('locations').select('*, profiles(display_name)').order('created_at', { ascending: false });
   const tbody = document.getElementById('tbl-lokasi');
   if (error) { tbody.innerHTML = `<tr class="empty-row"><td colspan="4">Error: ${error.message}</td></tr>`; return; }
   if (!data || data.length === 0) {
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="4">Belum ada lokasi. Klik "+ Tambah Lokasi".</td></tr>`; return;
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="4">Belum ada lokasi.</td></tr>`; return;
   }
   tbody.innerHTML = data.map(l => `
     <tr>
       <td><strong>${esc(l.name)}</strong></td>
       <td>${l.profiles ? esc(l.profiles.display_name) : '<span style="color:var(--text-muted)">—</span>'}</td>
-      <td><a href="${esc(l.review_url)}" target="_blank" style="color:var(--primary);font-size:.85rem">Buka</a></td>
+      <td><a href="${esc(l.maps_url)}" target="_blank" style="color:var(--primary);font-size:.82rem">Buka ↗</a></td>
       <td class="actions">
-        <button class="btn btn-sm btn-outline" onclick="showQR('${esc(l.review_url)}','${esc(l.name)}')">📱 QR</button>
-        <button class="btn btn-sm btn-blue" onclick="openEditLokasi('${l.id}','${esc(l.name)}','${esc(l.review_url)}','${l.owner_id||''}')">Edit</button>
-        <button class="btn btn-sm btn-red" onclick="deleteLokasi('${l.id}')">Hapus</button>
+        <button class="btn btn-sm btn-outline" onclick="showQR('${esc(l.maps_url)}','${esc(l.name)}')">📱 QR</button>
+        <button class="btn btn-sm btn-blue" onclick="openEditLokasi('${l.id}','${esc(l.name)}','${esc(l.maps_url)}','${l.owner_id||''}')">Edit</button>
+        <button class="btn btn-sm btn-red"  onclick="deleteLokasi('${l.id}')">Hapus</button>
       </td>
     </tr>`).join('');
 }
@@ -521,7 +708,7 @@ async function openModalLokasi() {
   document.getElementById('f-link').value = '';
   document.getElementById('modal-lokasi-err').textContent = '';
   await populateOwnerSelect('');
-  document.getElementById('modal-lokasi').classList.add('open');
+  openModal('modal-lokasi');
 }
 
 async function openEditLokasi(id, nama, link, ownerId) {
@@ -531,35 +718,33 @@ async function openEditLokasi(id, nama, link, ownerId) {
   document.getElementById('f-link').value = link;
   document.getElementById('modal-lokasi-err').textContent = '';
   await populateOwnerSelect(ownerId);
-  document.getElementById('modal-lokasi').classList.add('open');
+  openModal('modal-lokasi');
 }
 
 async function populateOwnerSelect(selectedId) {
   const { data } = await sb.from('profiles').select('id,display_name').eq('role', 'client');
   allClients = data || [];
-  const sel = document.getElementById('f-owner');
-  sel.innerHTML = `<option value="">— Pilih Client —</option>` +
+  document.getElementById('f-owner').innerHTML =
+    `<option value="">— Pilih Client —</option>` +
     allClients.map(c => `<option value="${c.id}" ${c.id === selectedId ? 'selected' : ''}>${esc(c.display_name)}</option>`).join('');
 }
 
-function closeModalLokasi() { document.getElementById('modal-lokasi').classList.remove('open'); }
-
 async function saveLokasi() {
-  const name = document.getElementById('f-nama').value.trim();
-  const review_url = document.getElementById('f-link').value.trim();
+  const name     = document.getElementById('f-nama').value.trim();
+  const maps_url = document.getElementById('f-link').value.trim();
   const owner_id = document.getElementById('f-owner').value || null;
-  const errEl = document.getElementById('modal-lokasi-err');
-  if (!name) { errEl.textContent = 'Nama bisnis wajib diisi.'; return; }
-  if (!review_url) { errEl.textContent = 'Link review wajib diisi.'; return; }
+  const errEl    = document.getElementById('modal-lokasi-err');
+  if (!name)     { errEl.textContent = 'Nama bisnis wajib diisi.'; return; }
+  if (!maps_url) { errEl.textContent = 'Link wajib diisi.'; return; }
 
   let error;
   if (editLokasiId) {
-    ({ error } = await sb.from('locations').update({ name, review_url, owner_id }).eq('id', editLokasiId));
+    ({ error } = await sb.from('locations').update({ name, maps_url, owner_id }).eq('id', editLokasiId));
   } else {
-    ({ error } = await sb.from('locations').insert({ name, review_url, owner_id }));
+    ({ error } = await sb.from('locations').insert({ name, maps_url, owner_id }));
   }
   if (error) { errEl.textContent = error.message; return; }
-  closeModalLokasi();
+  closeModal('modal-lokasi');
   toast(editLokasiId ? 'Lokasi diperbarui.' : 'Lokasi ditambahkan.');
   loadLokasi();
   loadDashboard();
@@ -574,139 +759,121 @@ async function deleteLokasi(id) {
   loadDashboard();
 }
 
-// ===================== ADMIN CLIENT =====================
+// ═══════════════ KELOLA CLIENT ═══════════════
 async function loadClients() {
   const { data, error } = await sb.from('profiles').select('*').eq('role', 'client').order('display_name');
   const tbody = document.getElementById('tbl-client');
-  if (error) { tbody.innerHTML = `<tr class="empty-row"><td colspan="4">Error: ${error.message}</td></tr>`; return; }
+  if (error) { tbody.innerHTML = `<tr class="empty-row"><td colspan="3">Error: ${error.message}</td></tr>`; return; }
   if (!data || data.length === 0) {
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="4">Belum ada client. Klik "+ Tambah Client".</td></tr>`; return;
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="3">Belum ada client.</td></tr>`; return;
   }
-
-  // Hitung lokasi per client
-  const { data: locs } = await sb.from('locations').select('owner_id');
+  const { data: locs } = await sb.from('locations').select('owner_id,name');
   const countMap = {};
-  (locs || []).forEach(l => { if (l.owner_id) countMap[l.owner_id] = (countMap[l.owner_id] || 0) + 1; });
+  (locs || []).forEach(l => { if (l.owner_id) countMap[l.owner_id] = (countMap[l.owner_id] || []).concat(l.name); });
 
   tbody.innerHTML = data.map(c => `
     <tr>
       <td><strong>${esc(c.display_name)}</strong></td>
-      <td style="color:var(--text-muted);font-size:.88rem">${esc(c.email || '—')}</td>
-      <td>${countMap[c.id] || 0} lokasi</td>
-      <td class="actions">
-        <button class="btn btn-sm btn-red" onclick="deleteClient('${c.id}')">Hapus</button>
-      </td>
+      <td>${(countMap[c.id] || []).map(n => `<span class="badge badge-admin" style="margin:2px">${esc(n)}</span>`).join('') || '<span style="color:var(--text-muted)">—</span>'}</td>
+      <td><button class="btn btn-sm btn-red" onclick="deleteClient('${c.id}')">Hapus</button></td>
     </tr>`).join('');
 }
 
 function openModalClient() {
-  document.getElementById('fc-nama').value = '';
-  document.getElementById('fc-email').value = '';
-  document.getElementById('fc-pass').value = '';
+  ['fc-nama','fc-email','fc-pass'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('modal-client-err').textContent = '';
-  document.getElementById('modal-client').classList.add('open');
+  openModal('modal-client');
 }
-function closeModalClient() { document.getElementById('modal-client').classList.remove('open'); }
 
 async function saveClient() {
   const display_name = document.getElementById('fc-nama').value.trim();
-  const email = document.getElementById('fc-email').value.trim();
-  const password = document.getElementById('fc-pass').value;
-  const errEl = document.getElementById('modal-client-err');
+  const email        = document.getElementById('fc-email').value.trim();
+  const password     = document.getElementById('fc-pass').value;
+  const errEl        = document.getElementById('modal-client-err');
   if (!display_name) { errEl.textContent = 'Nama wajib diisi.'; return; }
-  if (!email) { errEl.textContent = 'Email wajib diisi.'; return; }
-  if (password.length < 8) { errEl.textContent = 'Password minimal 8 karakter.'; return; }
-
-  errEl.textContent = 'Membuat akun...';
-
-  // Panggil Edge Function
+  if (!email)        { errEl.textContent = 'Email wajib diisi.'; return; }
+  if (password.length < 6) { errEl.textContent = 'Password minimal 6 karakter.'; return; }
+  errEl.textContent = '⏳ Membuat akun...';
   const { data: { session } } = await sb.auth.getSession();
   try {
     const res = await fetch(EDGE_FN_URL, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + session.access_token,
-      },
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token },
       body: JSON.stringify({ email, password, display_name }),
     });
     const json = await res.json();
     if (!res.ok) { errEl.textContent = json.error || 'Gagal buat akun.'; return; }
-    closeModalClient();
+    closeModal('modal-client');
     toast('Akun client berhasil dibuat.');
     loadClients();
   } catch (e) {
-    errEl.textContent = 'Gagal terhubung ke server: ' + e.message;
+    errEl.textContent = 'Gagal: ' + e.message;
   }
 }
 
 async function deleteClient(id) {
-  if (!confirm('Hapus akun client ini? Data lokasinya tidak ikut terhapus.')) return;
+  if (!confirm('Hapus akun client ini?')) return;
   const { error } = await sb.from('profiles').delete().eq('id', id);
   if (error) { toast('Gagal hapus profil: ' + error.message); return; }
   toast('Client dihapus.');
   loadClients();
 }
 
-// ===================== CLIENT HOME =====================
+// ═══════════════ CLIENT HOME ═══════════════
 async function loadClientHome() {
   const { data, error } = await sb.from('locations').select('*').eq('owner_id', currentUser.id);
   const wrap = document.getElementById('client-locations-wrap');
   if (error) { wrap.innerHTML = `<p style="color:var(--danger)">Error: ${error.message}</p>`; return; }
   if (!data || data.length === 0) {
-    wrap.innerHTML = `<div class="client-info-card"><p style="color:var(--text-muted)">Belum ada lokasi yang di-assign ke akun Anda. Hubungi admin.</p></div>`;
-    return;
+    wrap.innerHTML = `<div class="loc-card"><p style="color:var(--text-muted)">Belum ada lokasi yang di-assign ke akun Anda. Hubungi admin.</p></div>`; return;
   }
   wrap.innerHTML = data.map(l => `
-    <div class="client-info-card">
+    <div class="loc-card">
       <h3>${esc(l.name)}</h3>
-      <p style="font-size:.88rem;color:var(--text-muted);margin-bottom:16px">Link Review Google Maps:</p>
-      <a href="${esc(l.review_url)}" target="_blank" style="color:var(--primary);font-size:.9rem;word-break:break-all">${esc(l.review_url)}</a>
-      <div style="margin-top:16px;display:flex;gap:10px">
-        <button class="btn btn-blue" onclick="showQR('${esc(l.review_url)}','${esc(l.name)}')">📱 Lihat QR Code</button>
+      <a href="${esc(l.maps_url)}" target="_blank" class="loc-url">${esc(l.maps_url)} ↗</a>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-blue" onclick="showQR('${esc(l.maps_url)}','${esc(l.name)}')">📱 Lihat QR Code</button>
       </div>
     </div>`).join('');
 }
 
-// ===================== QR CODE =====================
+// ═══════════════ QR CODE ═══════════════
 function showQR(url, nama) {
-  document.getElementById('qr-title').textContent = '📱 QR — ' + nama;
+  document.getElementById('qr-title').textContent = '📱 ' + nama;
   document.getElementById('qr-link-text').textContent = url;
   const canvas = document.getElementById('qr-canvas');
-  QRCode.toCanvas(canvas, url, { width: 240, margin: 2, errorCorrectionLevel: 'H' }, function(err) {
-    if (err) console.error(err);
-  });
-  document.getElementById('modal-qr').classList.add('open');
+  QRCode.toCanvas(canvas, url, { width: 240, margin: 2, errorCorrectionLevel: 'H' });
+  openModal('modal-qr');
 }
-
-function closeModalQR() { document.getElementById('modal-qr').classList.remove('open'); }
-
 function downloadQR() {
   const canvas = document.getElementById('qr-canvas');
-  const nama = document.getElementById('qr-title').textContent.replace('📱 QR — ', '').replace(/[^a-zA-Z0-9]/g, '_');
+  const nama = document.getElementById('qr-title').textContent.replace('📱 ', '').replace(/[^a-zA-Z0-9]/g,'_');
   const a = document.createElement('a');
   a.download = `QR_${nama}.png`;
   a.href = canvas.toDataURL();
   a.click();
 }
 
-// ===================== UTILS =====================
-function esc(str) {
-  if (!str) return '';
-  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-}
+// ═══════════════ MODAL UTILS ═══════════════
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.modal-overlay').forEach(el => {
+    el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
+  });
+});
+
+// ═══════════════ UTILS ═══════════════
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
 function toast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.classList.add('show');
   setTimeout(() => el.classList.remove('show'), 3000);
 }
-
-// Close modal on overlay click
-document.querySelectorAll('.modal-overlay').forEach(el => {
-  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
-});
 
 init();
 </script>
