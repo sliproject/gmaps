@@ -828,7 +828,7 @@ async function loadClientHome() {
   const wrap = document.getElementById('client-locations-wrap');
   if (error) { wrap.innerHTML = `<p style="color:var(--danger)">Error: ${error.message}</p>`; return; }
   if (!data || data.length === 0) {
-    wrap.innerHTML = `<div class="loc-card"><p style="color:var(--text-muted)">Belum ada lokasi yang di-assign ke akun Anda. Hubungi admin.</p></div>`; return;
+    wrap.innerHTML = `<div class="loc-card"><p style="color:var(--text-muted)">Pendaftaran Anda sedang menunggu persetujuan admin. QR Code akan muncul di sini setelah disetujui.</p></div>`; return;
   }
   wrap.innerHTML = data.map(l => `
     <div class="loc-card">
