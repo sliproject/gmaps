@@ -189,6 +189,7 @@
     <div class="sidebar-brand">
       <div class="logo">⭐ ReviewAdmin</div>
       <div class="role-badge" id="role-badge">—</div>
+      <div style="font-size:.68rem;color:var(--text-muted);margin-top:6px">versi 4</div>
     </div>
     <nav class="sidebar-nav" id="sidebar-nav"></nav>
     <div class="sidebar-footer">
@@ -853,8 +854,13 @@ function showQR(url, nama) {
   document.getElementById('qr-title').textContent = '📱 ' + nama;
   document.getElementById('qr-link-text').textContent = url + (isReview ? '' : '  (link Maps biasa, belum langsung ke form ulasan)');
   const canvas = document.getElementById('qr-canvas');
-  QRCode.toCanvas(canvas, url, { width: 240, margin: 2, errorCorrectionLevel: 'H' });
   openModal('modal-qr');
+  try {
+    if (typeof QRCode === 'undefined') throw new Error('Library QR belum termuat. Muat ulang halaman (Ctrl+Shift+R).');
+    QRCode.toCanvas(canvas, url, { width: 240, margin: 2, errorCorrectionLevel: 'H' }, function (err) {
+      if (err) toast('Gagal membuat QR: ' + err.message);
+    });
+  } catch (e) { toast(e.message); }
 }
 function downloadQR() {
   const canvas = document.getElementById('qr-canvas');
