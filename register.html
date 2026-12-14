@@ -248,6 +248,14 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.submissions TO authenticated;
       <div class="field-error" id="err-phone">No. HP wajib diisi.</div>
     </div>
 
+    <div class="field" style="margin-top:4px">
+      <label style="display:flex;gap:10px;align-items:flex-start;font-weight:400;cursor:pointer;line-height:1.5">
+        <input type="checkbox" id="f-terms" style="width:auto;padding:0;margin-top:3px;flex-shrink:0" />
+        <span>Saya setuju data saya (nama bisnis, link Google Maps, nama kontak, email, dan nomor HP) disimpan oleh tim <strong>SLi Project</strong> untuk keperluan layanan QR ulasan, serta untuk dihubungi terkait informasi dan penawaran produk SLi Project.</span>
+      </label>
+      <div class="field-error" id="err-terms">Anda harus menyetujui ketentuan ini untuk mendaftar.</div>
+    </div>
+
     <button class="btn-submit" id="btn-submit" onclick="handleSubmit()">
       <span class="spinner" id="spinner"></span>
       <span id="btn-label">Kirim Pendaftaran</span>
@@ -292,9 +300,10 @@ async function handleSubmit() {
   const email = document.getElementById('f-email').value.trim();
   const phone = document.getElementById('f-phone').value.trim();
   const pass  = document.getElementById('f-pass').value;
+  const terms = document.getElementById('f-terms').checked;
 
   // Clear errors
-  ['err-biz','err-link','err-name','err-email','err-phone','err-pass'].forEach(id => showErr(id, false));
+  ['err-biz','err-link','err-name','err-email','err-phone','err-pass','err-terms'].forEach(id => showErr(id, false));
   ['f-biz','f-link','f-name','f-email','f-phone','f-pass'].forEach(id => setInput(id, false));
   document.getElementById('form-error').style.display = 'none';
 
@@ -307,6 +316,7 @@ async function handleSubmit() {
   }
   if (!phone) { showErr('err-phone', true); setInput('f-phone', true); valid = false; }
   if (pass.length < 6) { showErr('err-pass', true); setInput('f-pass', true); valid = false; }
+  if (!terms) { showErr('err-terms', true); valid = false; }
   if (!valid) return;
 
   const btn = document.getElementById('btn-submit');
@@ -319,7 +329,7 @@ async function handleSubmit() {
   try {
     const { data: su, error: suErr } = await sb.auth.signUp({
       email, password: pass,
-      options: { data: { display_name: name } }
+      options: { data: { display_name: name, phone } }
     });
     if (suErr) throw suErr;
     if (!su.user || (su.user.identities && su.user.identities.length === 0)) {
@@ -329,6 +339,7 @@ async function handleSubmit() {
 
     const { error } = await sb.from('submissions').insert({
       user_id:       su.user.id,
+      terms_accepted_at: new Date().toISOString(),
       business_name: biz,
       share_link:    link,
       contact_name:  name,
