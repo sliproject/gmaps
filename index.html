@@ -293,7 +293,8 @@
     <button class="modal-close" onclick="closeModal('modal-lokasi')">✕</button>
     <h3 id="modal-lokasi-title">Tambah Lokasi</h3>
     <div class="field"><label>Nama Bisnis</label><input type="text" id="f-nama" placeholder="Warung Bu Siti" /></div>
-    <div class="field"><label>Link Google Maps / Review</label><input type="url" id="f-link" placeholder="https://maps.app.goo.gl/..." /></div>
+    <div class="field"><label>Link Google Maps / Review</label><input type="text" id="f-link" placeholder="Place ID (ChIJ...) atau link ulasan" />
+      <div class="field-hint">Tempel Place ID (diawali ChIJ) agar QR langsung membuka form ulasan Google.</div></div>
     <div class="field" id="f-owner-wrap">
       <label>Assign ke Client (opsional)</label>
       <select id="f-owner"><option value="">— Pilih Client —</option></select>
@@ -377,7 +378,8 @@
     <input type="hidden" id="approve-pass" />
     <div class="field">
       <label>Link Review / Maps (untuk QR)</label>
-      <input type="url" id="approve-review-url" placeholder="https://maps.app.goo.gl/..." />
+      <input type="text" id="approve-review-url" placeholder="Place ID (ChIJ...) atau link ulasan" />
+      <div class="field-hint">Tempel Place ID (diawali ChIJ) agar QR langsung membuka form ulasan Google.</div>
     </div>
     <div class="modal-error" id="modal-approve-err"></div>
     <div class="modal-footer">
@@ -544,7 +546,7 @@ async function loadDashboard() {
     <tr>
       <td><strong>${esc(l.name)}</strong></td>
       <td><a href="${esc(l.maps_url)}" target="_blank" style="color:var(--primary);font-size:.85rem">Buka Link ↗</a></td>
-      <td><button class="btn btn-sm btn-outline" onclick="showQR('${esc(l.maps_url)}','${esc(l.name)}')">📱 QR</button></td>
+      <td><button class="btn btn-sm btn-outline" data-url="${esc(l.maps_url)}" data-name="${esc(l.name)}" onclick="showQR(this.dataset.url, this.dataset.name)">📱 QR</button></td>
     </tr>`).join('');
 }
 
@@ -651,15 +653,16 @@ async function doApprove() {
   }
 
   errEl.textContent = '⏳ Menyetujui...';
-  const { error: locErr } = await sb.from('locations').insert({ name: biz_name, maps_url, owner_id: s.user_id });
+  const finalUrl = toReviewUrl(maps_url) || maps_url;
+  const { error: locErr } = await sb.from('locations').insert({ name: biz_name, maps_url: finalUrl, owner_id: s.user_id });
   if (locErr) { errEl.textContent = 'Gagal buat lokasi: ' + locErr.message; return; }
 
   const { error: subErr } = await sb.from('submissions')
-    .update({ status: 'approved', review_url: maps_url }).eq('id', sub_id);
+    .update({ status: 'approved', review_url: finalUrl }).eq('id', sub_id);
   if (subErr) { errEl.textContent = 'Lokasi dibuat, tapi status gagal diubah: ' + subErr.message; return; }
 
   closeModal('modal-approve');
-  toast('✅ Disetujui. Client bisa login dengan password buatannya.');
+  toast(toReviewUrl(maps_url) ? '✅ Disetujui. QR langsung ke form ulasan.' : '✅ Disetujui, tapi link masih link Maps biasa. Edit lokasi dan isi Place ID agar QR langsung ke form ulasan.');
   loadSubmissions();
   loadDashboard();
 }
@@ -697,8 +700,8 @@ async function loadLokasi() {
       <td>${l.profiles ? esc(l.profiles.display_name) : '<span style="color:var(--text-muted)">—</span>'}</td>
       <td><a href="${esc(l.maps_url)}" target="_blank" style="color:var(--primary);font-size:.82rem">Buka ↗</a></td>
       <td class="actions">
-        <button class="btn btn-sm btn-outline" onclick="showQR('${esc(l.maps_url)}','${esc(l.name)}')">📱 QR</button>
-        <button class="btn btn-sm btn-blue" onclick="openEditLokasi('${l.id}','${esc(l.name)}','${esc(l.maps_url)}','${l.owner_id||''}')">Edit</button>
+        <button class="btn btn-sm btn-outline" data-url="${esc(l.maps_url)}" data-name="${esc(l.name)}" onclick="showQR(this.dataset.url, this.dataset.name)">📱 QR</button>
+        <button class="btn btn-sm btn-blue" data-id="${l.id}" data-nama="${esc(l.name)}" data-url="${esc(l.maps_url)}" data-owner="${l.owner_id||''}" onclick="openEditLokasi(this.dataset.id, this.dataset.nama, this.dataset.url, this.dataset.owner)">Edit</button>
         <button class="btn btn-sm btn-red"  onclick="deleteLokasi('${l.id}')">Hapus</button>
       </td>
     </tr>`).join('');
@@ -734,7 +737,8 @@ async function populateOwnerSelect(selectedId) {
 
 async function saveLokasi() {
   const name     = document.getElementById('f-nama').value.trim();
-  const maps_url = document.getElementById('f-link').value.trim();
+  const rawLink  = document.getElementById('f-link').value.trim();
+  const maps_url = toReviewUrl(rawLink) || rawLink;
   const owner_id = document.getElementById('f-owner').value || null;
   const errEl    = document.getElementById('modal-lokasi-err');
   if (!name)     { errEl.textContent = 'Nama bisnis wajib diisi.'; return; }
@@ -836,15 +840,18 @@ async function loadClientHome() {
       <h3>${esc(l.name)}</h3>
       <a href="${esc(l.maps_url)}" target="_blank" class="loc-url">${esc(l.maps_url)} ↗</a>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn btn-blue" onclick="showQR('${esc(l.maps_url)}','${esc(l.name)}')">📱 Lihat QR Code</button>
+        <button class="btn btn-blue" data-url="${esc(l.maps_url)}" data-name="${esc(l.name)}" onclick="showQR(this.dataset.url, this.dataset.name)">📱 Lihat QR Code</button>
       </div>
     </div>`).join('');
 }
 
 // ═══════════════ QR CODE ═══════════════
 function showQR(url, nama) {
+  const conv = toReviewUrl(url);
+  const isReview = !!conv;
+  url = conv || url;
   document.getElementById('qr-title').textContent = '📱 ' + nama;
-  document.getElementById('qr-link-text').textContent = url;
+  document.getElementById('qr-link-text').textContent = url + (isReview ? '' : '  (link Maps biasa, belum langsung ke form ulasan)');
   const canvas = document.getElementById('qr-canvas');
   QRCode.toCanvas(canvas, url, { width: 240, margin: 2, errorCorrectionLevel: 'H' });
   openModal('modal-qr');
@@ -869,6 +876,20 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ═══════════════ UTILS ═══════════════
+// Ubah link Maps / Place ID menjadi link langsung ke form ulasan Google
+function toReviewUrl(input) {
+  const s = String(input || '').trim();
+  if (!s) return null;
+  if (/search\.google\.com\/local\/writereview/i.test(s)) return s;
+  if (/g\.page\/r\/[^/]+\/review/i.test(s)) return s;
+  let d = s;
+  try { d = decodeURIComponent(s); } catch (e) {}
+  const m = d.match(/ChIJ[A-Za-z0-9_-]{20,}/);
+  if (m) return 'https://search.google.com/local/writereview?placeid=' + m[0];
+  if (/^[A-Za-z0-9_-]{20,}$/.test(s)) return 'https://search.google.com/local/writereview?placeid=' + s;
+  return null;
+}
+
 function esc(s) {
   return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
