@@ -357,20 +357,16 @@
 <div class="modal-overlay" id="modal-approve">
   <div class="modal">
     <button class="modal-close" onclick="closeModal('modal-approve')">✕</button>
-    <h3>✅ Approve & Buat Akun Client</h3>
+    <h3>✅ Approve Pendaftaran</h3>
     <input type="hidden" id="approve-sub-id" />
     <input type="hidden" id="approve-biz-name" />
     <input type="hidden" id="approve-maps-url" />
     <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 14px;margin-bottom:16px;font-size:.88rem;color:#166534">
-      Setelah approve, akun login akan otomatis dibuat dan lokasi akan muncul di dashboard client.
+      Client sudah membuat password sendiri saat mendaftar. Setelah approve, lokasi langsung muncul di dashboard client.
     </div>
-    <div class="field"><label>Nama Tampilan Client</label><input type="text" id="approve-name" placeholder="Nama pemilik / bisnis" /></div>
-    <div class="field"><label>Email Client</label><input type="email" id="approve-email" placeholder="email@domain.com" /></div>
-    <div class="field">
-      <label>Password Client</label>
-      <input type="text" id="approve-pass" placeholder="Min. 6 karakter" />
-      <div class="field-hint">Berikan password ini kepada client untuk login.</div>
-    </div>
+    <div class="field"><label>Nama Client</label><input type="text" id="approve-name" readonly /></div>
+    <div class="field"><label>Email Client</label><input type="email" id="approve-email" readonly /></div>
+    <input type="hidden" id="approve-pass" />
     <div class="field">
       <label>Link Review / Maps (untuk QR)</label>
       <input type="url" id="approve-review-url" placeholder="https://maps.app.goo.gl/..." />
@@ -378,7 +374,7 @@
     <div class="modal-error" id="modal-approve-err"></div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('modal-approve')">Batal</button>
-      <button class="btn btn-green" onclick="doApprove()">✅ Buat Akun & Approve</button>
+      <button class="btn btn-green" onclick="doApprove()">✅ Approve</button>
     </div>
   </div>
 </div>
@@ -628,37 +624,30 @@ function openApprove(id) {
 }
 
 async function doApprove() {
-  const sub_id     = document.getElementById('approve-sub-id').value;
-  const biz_name   = document.getElementById('approve-biz-name').value;
-  const disp_name  = document.getElementById('approve-name').value.trim();
-  const email      = document.getElementById('approve-email').value.trim();
-  const password   = document.getElementById('approve-pass').value;
-  const maps_url   = document.getElementById('approve-review-url').value.trim();
-  const errEl      = document.getElementById('modal-approve-err');
+  const sub_id   = document.getElementById('approve-sub-id').value;
+  const biz_name = document.getElementById('approve-biz-name').value;
+  const maps_url = document.getElementById('approve-review-url').value.trim();
+  const errEl    = document.getElementById('modal-approve-err');
+  const s = allSubmissions.find(x => x.id === sub_id);
 
-  if (!disp_name) { errEl.textContent = 'Nama tampilan wajib diisi.'; return; }
-  if (!email)     { errEl.textContent = 'Email wajib diisi.'; return; }
-  if (password.length < 6) { errEl.textContent = 'Password minimal 6 karakter.'; return; }
-  if (!maps_url)  { errEl.textContent = 'Link review wajib diisi.'; return; }
-
-  errEl.textContent = '⏳ Membuat akun...';
-
-  const { data: { session } } = await sb.auth.getSession();
-  try {
-    const res = await fetch(EDGE_FN_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token },
-      body: JSON.stringify({ email, password, display_name: disp_name, biz_name, maps_url, submission_id: sub_id }),
-    });
-    const json = await res.json();
-    if (!res.ok) { errEl.textContent = json.error || 'Gagal buat akun.'; return; }
-    closeModal('modal-approve');
-    toast('✅ Akun client berhasil dibuat & submission di-approve!');
-    loadSubmissions();
-    loadDashboard();
-  } catch (e) {
-    errEl.textContent = 'Gagal terhubung: ' + e.message;
+  if (!maps_url) { errEl.textContent = 'Link review wajib diisi.'; return; }
+  if (!s || !s.user_id) {
+    errEl.textContent = 'Pendaftaran ini belum punya akun login. Minta client mendaftar ulang lewat halaman daftar.';
+    return;
   }
+
+  errEl.textContent = '⏳ Menyetujui...';
+  const { error: locErr } = await sb.from('locations').insert({ name: biz_name, maps_url, owner_id: s.user_id });
+  if (locErr) { errEl.textContent = 'Gagal buat lokasi: ' + locErr.message; return; }
+
+  const { error: subErr } = await sb.from('submissions')
+    .update({ status: 'approved', review_url: maps_url }).eq('id', sub_id);
+  if (subErr) { errEl.textContent = 'Lokasi dibuat, tapi status gagal diubah: ' + subErr.message; return; }
+
+  closeModal('modal-approve');
+  toast('✅ Disetujui. Client bisa login dengan password buatannya.');
+  loadSubmissions();
+  loadDashboard();
 }
 
 function openReject(id) {
