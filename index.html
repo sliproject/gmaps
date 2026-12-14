@@ -393,14 +393,13 @@
     <button class="modal-close" onclick="closeModal('modal-reject')">✕</button>
     <h3>❌ Reject Submission</h3>
     <input type="hidden" id="reject-sub-id" />
-    <div class="field">
-      <label>Alasan / Catatan (opsional)</label>
-      <textarea id="reject-notes" placeholder="Contoh: Data tidak lengkap, link tidak valid, dsb."></textarea>
+    <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:12px 14px;font-size:.88rem;color:#991b1b">
+      Pendaftaran akan dihapus, termasuk akun login yang dibuat client. Client bisa mendaftar ulang dengan email yang sama.
     </div>
     <div class="modal-error" id="modal-reject-err"></div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('modal-reject')">Batal</button>
-      <button class="btn btn-red" onclick="doReject()">❌ Reject</button>
+      <button class="btn btn-red" onclick="doReject()">❌ Tolak &amp; Hapus</button>
     </div>
   </div>
 </div>
@@ -586,10 +585,8 @@ function renderSubmissions(data) {
       <td>
         <div class="actions">
           <button class="btn btn-xs btn-outline" onclick="openSubDetail('${s.id}')">👁 Detail</button>
-          ${s.status === 'pending' ? `
-            <button class="btn btn-xs btn-green" onclick="openApprove('${s.id}')">✅</button>
-            <button class="btn btn-xs btn-red"   onclick="openReject('${s.id}')">❌</button>
-          ` : ''}
+          ${s.status === 'pending' ? `<button class="btn btn-xs btn-green" onclick="openApprove('${s.id}')">✅</button>` : ''}
+          ${s.status !== 'approved' ? `<button class="btn btn-xs btn-red" onclick="openReject('${s.id}')">❌</button>` : ''}
         </div>
       </td>
     </tr>`).join('');
@@ -676,12 +673,12 @@ function openReject(id) {
 
 async function doReject() {
   const id    = document.getElementById('reject-sub-id').value;
-  const notes = document.getElementById('reject-notes').value.trim();
   const errEl = document.getElementById('modal-reject-err');
-  const { error } = await sb.from('submissions').update({ status: 'rejected', notes }).eq('id', id);
+  errEl.textContent = '⏳ Menghapus...';
+  const { error } = await sb.rpc('reject_submission', { sub_id: id });
   if (error) { errEl.textContent = error.message; return; }
   closeModal('modal-reject');
-  toast('Submission di-reject.');
+  toast('Pendaftaran dihapus. Client bisa daftar ulang.');
   loadSubmissions();
   loadDashboard();
 }
