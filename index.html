@@ -815,11 +815,12 @@ async function saveClient() {
 }
 
 async function deleteClient(id) {
-  if (!confirm('Hapus akun client ini?')) return;
-  const { error } = await sb.from('profiles').delete().eq('id', id);
-  if (error) { toast('Gagal hapus profil: ' + error.message); return; }
-  toast('Client dihapus.');
+  if (!confirm('Hapus akun client ini beserta lokasi dan pendaftarannya? Tidak bisa dibatalkan.')) return;
+  const { error } = await sb.rpc('delete_client', { uid: id });
+  if (error) { toast('Gagal hapus: ' + error.message); return; }
+  toast('Client dihapus. Email bisa dipakai mendaftar lagi.');
   loadClients();
+  loadDashboard();
 }
 
 // ═══════════════ CLIENT HOME ═══════════════
