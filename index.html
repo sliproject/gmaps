@@ -138,8 +138,11 @@
 
     /* QR */
     .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 12px; }
-    #qr-box { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #fff; display: inline-block; }
+    #qr-box { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #fff; display: inline-block; min-width: 100px; min-height: 100px; }
     .qr-link { font-size: .82rem; color: var(--text-muted); word-break: break-all; text-align: center; max-width: 300px; }
+    .qr-mode { font-size: .8rem; padding: 6px 10px; border-radius: 8px; max-width: 320px; text-align: center; }
+    .qr-mode.ok   { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+    .qr-mode.warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
 
     /* CLIENT INFO CARD */
     .loc-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; margin-bottom: 16px; }
@@ -189,7 +192,7 @@
     <div class="sidebar-brand">
       <div class="logo">⭐ ReviewAdmin</div>
       <div class="role-badge" id="role-badge">—</div>
-      <div style="font-size:.68rem;color:var(--text-muted);margin-top:6px">versi 7</div>
+      <div style="font-size:.68rem;color:var(--text-muted);margin-top:6px">versi 8</div>
     </div>
     <nav class="sidebar-nav" id="sidebar-nav"></nav>
     <div class="sidebar-footer">
@@ -283,7 +286,6 @@
       <div id="client-locations-wrap"></div>
     </div>
 
-  
     <!-- CLIENT: Profil -->
     <div class="page" id="page-client-profile">
       <div class="page-header"><h2>Profil Saya</h2><p>Ubah data diri dan password Anda.</p></div>
@@ -320,8 +322,8 @@
     <button class="modal-close" onclick="closeModal('modal-lokasi')">✕</button>
     <h3 id="modal-lokasi-title">Tambah Lokasi</h3>
     <div class="field"><label>Nama Bisnis</label><input type="text" id="f-nama" placeholder="Warung Bu Siti" /></div>
-    <div class="field"><label>Link Google Maps / Review</label><input type="text" id="f-link" placeholder="Place ID (ChIJ...) atau link ulasan" />
-      <div class="field-hint">Tempel Place ID (diawali ChIJ) agar QR langsung membuka form ulasan Google.</div></div>
+    <div class="field"><label>Link Google Maps bisnis</label><input type="text" id="f-link" placeholder="https://maps.app.goo.gl/... atau Place ID (ChIJ...)" />
+      <div class="field-hint">Tempel link bisnis dari Google Maps. Sistem mencoba membuat link ulasan otomatis. Kalau gagal, QR mengarah ke halaman bisnis.</div></div>
     <div class="field" id="f-owner-wrap">
       <label>Assign ke Client (opsional)</label>
       <select id="f-owner"><option value="">— Pilih Client —</option></select>
@@ -360,11 +362,13 @@
     <button class="modal-close" onclick="closeModal('modal-qr')">✕</button>
     <h3 id="qr-title">QR Code</h3>
     <div class="qr-wrap">
+      <div class="qr-mode" id="qr-mode"></div>
       <div id="qr-box"></div>
       <div class="qr-link" id="qr-link-text"></div>
     </div>
-    <div class="modal-footer" style="justify-content:center;margin-top:20px">
+    <div class="modal-footer" style="justify-content:center;margin-top:20px;flex-wrap:wrap">
       <button class="btn btn-outline" onclick="closeModal('modal-qr')">Tutup</button>
+      <button class="btn btn-blue" onclick="testQrLink()">🔗 Tes Link</button>
       <button class="btn btn-green" onclick="downloadQR()">⬇ Download QR</button>
     </div>
   </div>
@@ -404,9 +408,9 @@
     <div class="field"><label>Email Client</label><input type="email" id="approve-email" readonly /></div>
     <input type="hidden" id="approve-pass" />
     <div class="field">
-      <label>Link Review / Maps (untuk QR)</label>
-      <input type="text" id="approve-review-url" placeholder="Place ID (ChIJ...) atau link ulasan" />
-      <div class="field-hint">Tempel Place ID (diawali ChIJ) agar QR langsung membuka form ulasan Google.</div>
+      <label>Link Maps bisnis (untuk QR)</label>
+      <input type="text" id="approve-review-url" placeholder="https://maps.app.goo.gl/... atau Place ID (ChIJ...)" />
+      <div class="field-hint">Sistem mencoba membuat link ulasan otomatis. Kalau gagal, QR mengarah ke halaman bisnis.</div>
     </div>
     <div class="modal-error" id="modal-approve-err"></div>
     <div class="modal-footer">
@@ -441,9 +445,9 @@
     <input type="hidden" id="cl-id" />
     <div class="field"><label>Nama Bisnis</label><input type="text" id="cl-name" /></div>
     <div class="field">
-      <label>Link Google Maps / Place ID</label>
-      <input type="text" id="cl-url" placeholder="Place ID (ChIJ...) atau link Google Maps" />
-      <div class="field-hint">Tempel Place ID (diawali ChIJ) agar QR langsung membuka form ulasan. QR yang sudah dicetak tetap sama, hanya tujuannya yang berubah.</div>
+      <label>Link Google Maps bisnis</label>
+      <input type="text" id="cl-url" placeholder="https://maps.app.goo.gl/... atau Place ID (ChIJ...)" />
+      <div class="field-hint">Tempel link bisnis dari Google Maps. Sistem mencoba membuat link ulasan otomatis. QR yang sudah dicetak tetap sama, hanya tujuannya yang berubah.</div>
     </div>
     <div class="modal-error" id="cl-err"></div>
     <div class="modal-footer">
@@ -471,6 +475,7 @@ let editLokasiId = null;
 let allClients = [];
 let allSubmissions = [];
 let currentSubId = null;
+let currentQrUrl = null;
 
 // ═══════════════ INIT ═══════════════
 async function init() {
@@ -535,9 +540,8 @@ const ADMIN_MENUS = [
 ];
 const CLIENT_MENUS = [
   { id: 'client-home', label: 'Lokasi Saya', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>' },
+  { id: 'client-profile', label: 'Profil Saya', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' },
 ];
-
-CLIENT_MENUS.push({ id: 'client-profile', label: 'Profil Saya', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' });
 
 function buildNav() {
   const menus = currentRole === 'admin' ? ADMIN_MENUS : CLIENT_MENUS;
@@ -670,7 +674,6 @@ async function saveSubReviewUrl() {
   if (!url) { document.getElementById('sub-detail-err').textContent = 'URL tidak boleh kosong.'; return; }
   const { error } = await sb.from('submissions').update({ review_url: url }).eq('id', currentSubId);
   if (error) { document.getElementById('sub-detail-err').textContent = error.message; return; }
-  // Update local cache
   const idx = allSubmissions.findIndex(x => x.id === currentSubId);
   if (idx >= 0) allSubmissions[idx].review_url = url;
   toast('Link review disimpan.');
@@ -694,18 +697,21 @@ function openApprove(id) {
 async function doApprove() {
   const sub_id   = document.getElementById('approve-sub-id').value;
   const biz_name = document.getElementById('approve-biz-name').value;
-  const maps_url = document.getElementById('approve-review-url').value.trim();
+  const raw      = document.getElementById('approve-review-url').value.trim();
   const errEl    = document.getElementById('modal-approve-err');
   const s = allSubmissions.find(x => x.id === sub_id);
 
-  if (!maps_url) { errEl.textContent = 'Link review wajib diisi.'; return; }
+  if (!raw) { errEl.textContent = 'Link wajib diisi.'; return; }
   if (!s || !s.user_id) {
     errEl.textContent = 'Pendaftaran ini belum punya akun login. Minta client mendaftar ulang lewat halaman daftar.';
     return;
   }
 
+  errEl.textContent = '⏳ Memproses link...';
+  const r = await resolveLink(raw);
+  const finalUrl = r.url || raw;
+
   errEl.textContent = '⏳ Menyetujui...';
-  const finalUrl = toReviewUrl(maps_url) || maps_url;
   const { error: locErr } = await sb.from('locations').insert({ name: biz_name, maps_url: finalUrl, owner_id: s.user_id });
   if (locErr) { errEl.textContent = 'Gagal buat lokasi: ' + locErr.message; return; }
 
@@ -714,14 +720,13 @@ async function doApprove() {
   if (subErr) { errEl.textContent = 'Lokasi dibuat, tapi status gagal diubah: ' + subErr.message; return; }
 
   closeModal('modal-approve');
-  toast(toReviewUrl(maps_url) ? '✅ Disetujui. QR langsung ke form ulasan.' : '✅ Disetujui, tapi link masih link Maps biasa. Edit lokasi dan isi Place ID agar QR langsung ke form ulasan.');
+  toast(r.mode === 'review' ? '✅ Disetujui. QR langsung ke form ulasan.' : '✅ Disetujui. Link ulasan tidak terbentuk, QR mengarah ke halaman bisnis.');
   loadSubmissions();
   loadDashboard();
 }
 
 function openReject(id) {
-  document.getElementById('reject-sub-id').value      = id;
-  document.getElementById('reject-notes').value       = '';
+  document.getElementById('reject-sub-id').value = id;
   document.getElementById('modal-reject-err').textContent = '';
   openModal('modal-reject');
 }
@@ -790,11 +795,14 @@ async function populateOwnerSelect(selectedId) {
 async function saveLokasi() {
   const name     = document.getElementById('f-nama').value.trim();
   const rawLink  = document.getElementById('f-link').value.trim();
-  const maps_url = toReviewUrl(rawLink) || rawLink;
   const owner_id = document.getElementById('f-owner').value || null;
   const errEl    = document.getElementById('modal-lokasi-err');
-  if (!name)     { errEl.textContent = 'Nama bisnis wajib diisi.'; return; }
-  if (!maps_url) { errEl.textContent = 'Link wajib diisi.'; return; }
+  if (!name)    { errEl.textContent = 'Nama bisnis wajib diisi.'; return; }
+  if (!rawLink) { errEl.textContent = 'Link wajib diisi.'; return; }
+
+  errEl.textContent = '⏳ Memproses link...';
+  const r = await resolveLink(rawLink);
+  const maps_url = r.url || rawLink;
 
   let error;
   if (editLokasiId) {
@@ -803,8 +811,9 @@ async function saveLokasi() {
     ({ error } = await sb.from('locations').insert({ name, maps_url, owner_id }));
   }
   if (error) { errEl.textContent = error.message; return; }
+  errEl.textContent = '';
   closeModal('modal-lokasi');
-  toast(editLokasiId ? 'Lokasi diperbarui.' : 'Lokasi ditambahkan.');
+  toast(r.mode === 'review' ? 'Tersimpan. QR langsung ke form ulasan.' : 'Tersimpan. Link ulasan tidak terbentuk, QR ke halaman bisnis.');
   loadLokasi();
   loadDashboard();
 }
@@ -913,13 +922,15 @@ async function saveClientLokasi() {
   const raw   = document.getElementById('cl-url').value.trim();
   const errEl = document.getElementById('cl-err');
   if (!name || !raw) { errEl.textContent = 'Nama bisnis dan link wajib diisi.'; return; }
-  const maps_url = toReviewUrl(raw) || raw;
+  errEl.textContent = '⏳ Memproses link...';
+  const r = await resolveLink(raw);
+  const maps_url = r.url || raw;
   errEl.textContent = '⏳ Menyimpan...';
   const { data, error } = await sb.from('locations').update({ name, maps_url }).eq('id', id).select();
   if (error) { errEl.textContent = error.message; return; }
   if (!data || data.length === 0) { errEl.textContent = 'Perubahan tidak tersimpan (izin ditolak). Hubungi admin.'; return; }
   closeModal('modal-cl-edit');
-  toast(toReviewUrl(raw) ? 'Tersimpan. QR langsung ke form ulasan.' : 'Tersimpan.');
+  toast(r.mode === 'review' ? 'Tersimpan. QR langsung ke form ulasan.' : 'Tersimpan. Link ulasan tidak terbentuk, QR ke halaman bisnis.');
   loadClientHome();
 }
 
@@ -959,22 +970,40 @@ async function changePassword() {
 }
 
 // ═══════════════ QR CODE ═══════════════
-function showQR(url, nama) {
-  const conv = toReviewUrl(url);
-  const isReview = !!conv;
-  url = conv || url;
+async function showQR(url, nama) {
   document.getElementById('qr-title').textContent = '📱 ' + nama;
-  document.getElementById('qr-link-text').textContent = url + (isReview ? '' : '  (link Maps biasa, belum langsung ke form ulasan)');
-  openModal('modal-qr');
-  const box = document.getElementById('qr-box');
+  const box  = document.getElementById('qr-box');
+  const mode = document.getElementById('qr-mode');
+  const txt  = document.getElementById('qr-link-text');
   box.innerHTML = '';
+  mode.className = 'qr-mode';
+  mode.textContent = '⏳ Menyiapkan link ulasan...';
+  txt.textContent = '';
+  currentQrUrl = null;
+  openModal('modal-qr');
+
+  const r = await resolveLink(url);
+  if (!r.url) { mode.className = 'qr-mode warn'; mode.textContent = 'Link tidak dikenali.'; return; }
+  currentQrUrl = r.url;
+  if (r.mode === 'review') {
+    mode.className = 'qr-mode ok';
+    mode.textContent = '✅ QR mengarah ke form ulasan. Klik "Tes Link" untuk memastikan.';
+  } else {
+    mode.className = 'qr-mode warn';
+    mode.textContent = '⚠️ Link ulasan tidak terbentuk. QR mengarah ke halaman bisnis, pengunjung perlu mengetuk "Tulis ulasan".';
+  }
+  txt.textContent = r.url;
   try {
     if (typeof QRCode === 'undefined') throw new Error('Library QR belum termuat. Muat ulang halaman (Ctrl+Shift+R).');
-    const lvl = url.length > 150 ? QRCode.CorrectLevel.L : (url.length > 90 ? QRCode.CorrectLevel.M : QRCode.CorrectLevel.H);
-    new QRCode(box, { text: url, width: 240, height: 240, colorDark: '#000000', colorLight: '#ffffff', correctLevel: lvl });
+    const lvl = r.url.length > 150 ? QRCode.CorrectLevel.L : (r.url.length > 90 ? QRCode.CorrectLevel.M : QRCode.CorrectLevel.H);
+    new QRCode(box, { text: r.url, width: 240, height: 240, colorDark: '#000000', colorLight: '#ffffff', correctLevel: lvl });
   } catch (e) {
     box.textContent = 'Gagal membuat QR: ' + e.message;
   }
+}
+function testQrLink() {
+  if (!currentQrUrl) { toast('Link belum siap'); return; }
+  window.open(currentQrUrl, '_blank', 'noopener');
 }
 function downloadQR() {
   const canvas = document.querySelector('#qr-box canvas');
@@ -996,21 +1025,50 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-// ═══════════════ UTILS ═══════════════
-// Ubah link Maps / Place ID menjadi link langsung ke form ulasan Google
+// ═══════════════ LINK RESOLVER ═══════════════
+// Langkah sinkron: Place ID, link ulasan jadi, atau link Maps panjang (ada kode 0x...:0x...)
 function toReviewUrl(input) {
   const s = String(input || '').trim();
   if (!s) return null;
   if (/search\.google\.com\/local\/writereview/i.test(s)) return s;
   if (/g\.page\/r\/[^/]+\/review/i.test(s)) return s;
+  if (/google\.[a-z.]+\/search\?.*#lrd=0x/i.test(s)) return s;
   let d = s;
   try { d = decodeURIComponent(s); } catch (e) {}
   const m = d.match(/ChIJ[A-Za-z0-9_-]{20,}/);
   if (m) return 'https://search.google.com/local/writereview?placeid=' + m[0];
   if (/^[A-Za-z0-9_-]{20,}$/.test(s)) return 'https://search.google.com/local/writereview?placeid=' + s;
+  // Link Maps panjang: pakai feature ID (cara tidak resmi)
+  if (/google\.[a-z.]+\/maps/i.test(d)) {
+    const f = d.match(/0x[0-9a-f]+:0x[0-9a-f]+/i);
+    if (f) {
+      let name = null;
+      const n = s.match(/\/maps\/place\/([^/@?]+)/);
+      if (n) { try { name = decodeURIComponent(n[1].replace(/\+/g, ' ')); } catch (e) { name = n[1]; } }
+      return 'https://www.google.com/search?q=' + encodeURIComponent(name || 'ulasan') + '#lrd=' + f[0] + ',3,,,,';
+    }
+  }
   return null;
 }
 
+// Langkah lengkap: sinkron dulu, lalu link pendek lewat Edge Function, terakhir cadangan
+// Hasil: { url, mode } dengan mode 'review' | 'place' | 'invalid'
+async function resolveLink(input) {
+  const v = String(input || '').trim();
+  if (!v) return { url: null, mode: 'invalid' };
+  const direct = toReviewUrl(v);
+  if (direct) return { url: direct, mode: 'review' };
+  if (/^https:\/\/(maps\.app\.goo\.gl|goo\.gl|g\.co)\//i.test(v)) {
+    try {
+      const { data, error } = await sb.functions.invoke('get-review-link', { body: { url: v } });
+      if (!error && data && data.ok && data.reviewUrl) return { url: data.reviewUrl, mode: 'review' };
+    } catch (e) { /* lanjut ke cadangan */ }
+  }
+  if (/^https?:\/\//i.test(v)) return { url: v, mode: 'place' };   // CADANGAN: halaman bisnis
+  return { url: null, mode: 'invalid' };
+}
+
+// ═══════════════ UTILS ═══════════════
 function esc(s) {
   return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
