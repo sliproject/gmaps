@@ -189,7 +189,7 @@
     <div class="sidebar-brand">
       <div class="logo">⭐ ReviewAdmin</div>
       <div class="role-badge" id="role-badge">—</div>
-      <div style="font-size:.68rem;color:var(--text-muted);margin-top:6px">versi 5</div>
+      <div style="font-size:.68rem;color:var(--text-muted);margin-top:6px">versi 7</div>
     </div>
     <nav class="sidebar-nav" id="sidebar-nav"></nav>
     <div class="sidebar-footer">
@@ -281,6 +281,32 @@
     <div class="page" id="page-client-home">
       <div class="page-header"><h2>Halo, <span id="client-name">—</span> 👋</h2><p>Kelola lokasi bisnis dan QR ulasan Anda di sini.</p></div>
       <div id="client-locations-wrap"></div>
+    </div>
+
+  
+    <!-- CLIENT: Profil -->
+    <div class="page" id="page-client-profile">
+      <div class="page-header"><h2>Profil Saya</h2><p>Ubah data diri dan password Anda.</p></div>
+      <div class="card" style="max-width:520px">
+        <div style="padding:20px">
+          <div class="field"><label>Nama Kontak</label><input type="text" id="pf-name" /></div>
+          <div class="field"><label>No. HP / WhatsApp</label><input type="tel" id="pf-phone" /></div>
+          <div class="field">
+            <label>Email Login</label>
+            <input type="email" id="pf-email" readonly />
+            <div class="field-hint">Untuk mengganti email, hubungi admin.</div>
+          </div>
+          <div class="modal-error" id="pf-err"></div>
+          <button class="btn btn-blue" onclick="saveProfile()">Simpan Data</button>
+          <hr style="border:none;border-top:1px solid var(--border);margin:24px 0" />
+          <div class="field">
+            <label>Password Baru</label>
+            <input type="password" id="pf-pass" placeholder="Min. 6 karakter" autocomplete="new-password" />
+          </div>
+          <div class="modal-error" id="pf-pass-err"></div>
+          <button class="btn btn-outline" onclick="changePassword()">Ganti Password</button>
+        </div>
+      </div>
     </div>
 
   </main>
@@ -407,6 +433,26 @@
   </div>
 </div>
 
+<!-- Modal: Client edit bisnis -->
+<div class="modal-overlay" id="modal-cl-edit">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-cl-edit')">✕</button>
+    <h3>Edit Bisnis</h3>
+    <input type="hidden" id="cl-id" />
+    <div class="field"><label>Nama Bisnis</label><input type="text" id="cl-name" /></div>
+    <div class="field">
+      <label>Link Google Maps / Place ID</label>
+      <input type="text" id="cl-url" placeholder="Place ID (ChIJ...) atau link Google Maps" />
+      <div class="field-hint">Tempel Place ID (diawali ChIJ) agar QR langsung membuka form ulasan. QR yang sudah dicetak tetap sama, hanya tujuannya yang berubah.</div>
+    </div>
+    <div class="modal-error" id="cl-err"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-cl-edit')">Batal</button>
+      <button class="btn btn-blue" onclick="saveClientLokasi()">Simpan</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script>
@@ -420,6 +466,7 @@ const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
 // ═══════════════ STATE ═══════════════
 let currentUser = null;
 let currentRole = null;
+let currentProfile = null;
 let editLokasiId = null;
 let allClients = [];
 let allSubmissions = [];
@@ -444,6 +491,7 @@ async function onLogin(user) {
     return;
   }
   currentRole = profile.role;
+  currentProfile = profile;
   const badge = document.getElementById('role-badge');
   badge.textContent = currentRole === 'admin' ? 'Admin' : 'Client';
   badge.className = 'role-badge' + (currentRole !== 'admin' ? ' client-badge' : '');
@@ -489,6 +537,8 @@ const CLIENT_MENUS = [
   { id: 'client-home', label: 'Lokasi Saya', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>' },
 ];
 
+CLIENT_MENUS.push({ id: 'client-profile', label: 'Profil Saya', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' });
+
 function buildNav() {
   const menus = currentRole === 'admin' ? ADMIN_MENUS : CLIENT_MENUS;
   document.getElementById('sidebar-nav').innerHTML = menus.map(m => `
@@ -509,6 +559,7 @@ function showPage(id) {
   if (id === 'lokasi')      loadLokasi();
   if (id === 'client')      loadClients();
   if (id === 'submissions') loadSubmissions();
+  if (id === 'client-profile') loadProfileForm();
 }
 
 // ═══════════════ ADMIN DASHBOARD ═══════════════
@@ -842,8 +893,69 @@ async function loadClientHome() {
       <a href="${esc(l.maps_url)}" target="_blank" class="loc-url">${esc(l.maps_url)} ↗</a>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <button class="btn btn-blue" data-url="${esc(l.maps_url)}" data-name="${esc(l.name)}" onclick="showQR(this.dataset.url, this.dataset.name)">📱 Lihat QR Code</button>
+        <button class="btn btn-outline" data-id="${l.id}" data-name="${esc(l.name)}" data-url="${esc(l.maps_url)}" onclick="openClientEdit(this.dataset.id, this.dataset.name, this.dataset.url)">✏️ Edit</button>
       </div>
     </div>`).join('');
+}
+
+// ═══════════════ CLIENT EDIT ═══════════════
+function openClientEdit(id, name, url) {
+  document.getElementById('cl-id').value   = id;
+  document.getElementById('cl-name').value = name;
+  document.getElementById('cl-url').value  = url;
+  document.getElementById('cl-err').textContent = '';
+  openModal('modal-cl-edit');
+}
+
+async function saveClientLokasi() {
+  const id    = document.getElementById('cl-id').value;
+  const name  = document.getElementById('cl-name').value.trim();
+  const raw   = document.getElementById('cl-url').value.trim();
+  const errEl = document.getElementById('cl-err');
+  if (!name || !raw) { errEl.textContent = 'Nama bisnis dan link wajib diisi.'; return; }
+  const maps_url = toReviewUrl(raw) || raw;
+  errEl.textContent = '⏳ Menyimpan...';
+  const { data, error } = await sb.from('locations').update({ name, maps_url }).eq('id', id).select();
+  if (error) { errEl.textContent = error.message; return; }
+  if (!data || data.length === 0) { errEl.textContent = 'Perubahan tidak tersimpan (izin ditolak). Hubungi admin.'; return; }
+  closeModal('modal-cl-edit');
+  toast(toReviewUrl(raw) ? 'Tersimpan. QR langsung ke form ulasan.' : 'Tersimpan.');
+  loadClientHome();
+}
+
+async function loadProfileForm() {
+  const { data } = await sb.from('profiles').select('*').eq('id', currentUser.id).single();
+  if (data) currentProfile = data;
+  document.getElementById('pf-name').value  = (currentProfile && currentProfile.display_name) || '';
+  document.getElementById('pf-phone').value = (currentProfile && currentProfile.phone) || '';
+  document.getElementById('pf-email').value = currentUser.email || '';
+  document.getElementById('pf-err').textContent = '';
+  document.getElementById('pf-pass-err').textContent = '';
+}
+
+async function saveProfile() {
+  const display_name = document.getElementById('pf-name').value.trim();
+  const phone        = document.getElementById('pf-phone').value.trim();
+  const errEl        = document.getElementById('pf-err');
+  if (!display_name) { errEl.textContent = 'Nama wajib diisi.'; return; }
+  const { data, error } = await sb.from('profiles').update({ display_name, phone }).eq('id', currentUser.id).select();
+  if (error) { errEl.textContent = error.message; return; }
+  if (!data || data.length === 0) { errEl.textContent = 'Perubahan tidak tersimpan (izin ditolak). Hubungi admin.'; return; }
+  currentProfile = data[0];
+  document.getElementById('client-name').textContent = display_name;
+  errEl.textContent = '';
+  toast('Data diri disimpan.');
+}
+
+async function changePassword() {
+  const pass  = document.getElementById('pf-pass').value;
+  const errEl = document.getElementById('pf-pass-err');
+  if (pass.length < 6) { errEl.textContent = 'Password minimal 6 karakter.'; return; }
+  const { error } = await sb.auth.updateUser({ password: pass });
+  if (error) { errEl.textContent = error.message; return; }
+  document.getElementById('pf-pass').value = '';
+  errEl.textContent = '';
+  toast('Password diganti.');
 }
 
 // ═══════════════ QR CODE ═══════════════
@@ -858,8 +970,11 @@ function showQR(url, nama) {
   box.innerHTML = '';
   try {
     if (typeof QRCode === 'undefined') throw new Error('Library QR belum termuat. Muat ulang halaman (Ctrl+Shift+R).');
-    new QRCode(box, { text: url, width: 240, height: 240, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H });
-  } catch (e) { toast(e.message); }
+    const lvl = url.length > 150 ? QRCode.CorrectLevel.L : (url.length > 90 ? QRCode.CorrectLevel.M : QRCode.CorrectLevel.H);
+    new QRCode(box, { text: url, width: 240, height: 240, colorDark: '#000000', colorLight: '#ffffff', correctLevel: lvl });
+  } catch (e) {
+    box.textContent = 'Gagal membuat QR: ' + e.message;
+  }
 }
 function downloadQR() {
   const canvas = document.querySelector('#qr-box canvas');
