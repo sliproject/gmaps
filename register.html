@@ -1,35 +1,3 @@
-<!--
-SQL Migration — jalankan di Supabase SQL Editor:
-
-CREATE TABLE IF NOT EXISTS public.submissions (
-  id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
-  business_name text NOT NULL,
-  share_link text NOT NULL,
-  place_id text,
-  review_url text,
-  contact_name text NOT NULL,
-  contact_email text NOT NULL,
-  contact_phone text,
-  status text NOT NULL DEFAULT 'pending',
-  notes text,
-  created_at timestamptz DEFAULT now()
-);
-
-ALTER TABLE public.submissions ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "public dapat submit" ON public.submissions
-  FOR INSERT TO anon, authenticated
-  WITH CHECK (true);
-
-CREATE POLICY "admin kelola submissions" ON public.submissions
-  FOR ALL TO authenticated
-  USING (public.is_admin())
-  WITH CHECK (public.is_admin());
-
-GRANT USAGE ON SCHEMA public TO anon, authenticated;
-GRANT INSERT ON public.submissions TO anon;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.submissions TO authenticated;
--->
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -38,161 +6,77 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.submissions TO authenticated;
   <title>Daftar QR Review Bisnis</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <style>
-    :root {
-      --bg: #f7f8fa;
-      --surface: #ffffff;
-      --border: #e3e6eb;
-      --text: #1a1d23;
-      --text-muted: #6b7280;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --danger: #dc2626;
-      --success: #16a34a;
-      --radius: 10px;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'Segoe UI', system-ui, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px 16px;
-    }
-    .container {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 40px 36px;
-      width: 100%;
-      max-width: 520px;
-      box-shadow: 0 4px 24px rgba(0,0,0,.07);
-    }
-    .logo {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 28px;
-    }
-    .logo-icon {
-      width: 40px; height: 40px;
-      background: var(--primary);
-      border-radius: 10px;
-      display: flex; align-items: center; justify-content: center;
-      color: #fff; font-size: 20px;
-    }
-    .logo-text { font-size: 1.1rem; font-weight: 700; }
-    h1 { font-size: 1.4rem; font-weight: 700; margin-bottom: 6px; }
-    .subtitle { color: var(--text-muted); font-size: .9rem; margin-bottom: 32px; line-height: 1.5; }
-    .field { margin-bottom: 18px; }
-    .field label {
-      display: flex; align-items: center; gap: 6px;
-      font-size: .82rem; font-weight: 600;
-      color: var(--text-muted); margin-bottom: 7px;
-      letter-spacing: .02em;
-    }
-    .field input {
-      width: 100%; padding: 11px 13px;
-      border: 1px solid var(--border);
-      border-radius: 8px; font-size: .95rem;
-      outline: none; transition: border .15s, box-shadow .15s;
-      background: #fff;
-    }
-    .field input:focus {
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(37,99,235,.1);
-    }
-    .field input.error { border-color: var(--danger); }
-    .field-hint {
-      display: flex; align-items: flex-start; gap: 8px;
-      background: #eff6ff; border: 1px solid #bfdbfe;
-      border-radius: 8px; padding: 10px 12px;
-      font-size: .82rem; color: #1e40af; margin-top: 7px;
-      line-height: 1.5;
-    }
-    .field-hint .hint-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
-    .field-error { color: var(--danger); font-size: .8rem; margin-top: 5px; display: none; }
-    .btn-submit {
-      width: 100%; padding: 13px;
-      background: var(--primary); color: #fff;
-      border: none; border-radius: 8px;
-      font-size: 1rem; font-weight: 600;
-      cursor: pointer; transition: background .15s;
-      margin-top: 8px;
-      display: flex; align-items: center; justify-content: center; gap: 8px;
-    }
-    .btn-submit:hover { background: var(--primary-hover); }
-    .btn-submit:disabled { opacity: .65; cursor: not-allowed; }
-    .spinner {
-      width: 18px; height: 18px;
-      border: 2px solid rgba(255,255,255,.4);
-      border-top-color: #fff;
-      border-radius: 50%;
-      animation: spin .7s linear infinite;
-      display: none;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .form-error {
-      background: #fef2f2; border: 1px solid #fecaca;
-      border-radius: 8px; padding: 12px 14px;
-      color: var(--danger); font-size: .88rem;
-      margin-bottom: 16px; display: none;
-    }
-    /* SUCCESS STATE */
-    .success-screen {
-      display: none;
-      text-align: center;
-      padding: 16px 0;
-    }
-    .success-icon {
-      width: 72px; height: 72px;
-      background: #dcfce7; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 36px; margin: 0 auto 20px;
-    }
-    .success-screen h2 { font-size: 1.3rem; font-weight: 700; margin-bottom: 10px; }
-    .success-screen p { color: var(--text-muted); font-size: .92rem; line-height: 1.6; }
-    .success-detail {
-      background: #f0fdf4; border: 1px solid #bbf7d0;
-      border-radius: 8px; padding: 14px 16px;
-      margin: 20px 0; text-align: left;
-      font-size: .88rem; color: #166534;
-    }
-    .success-detail strong { display: block; margin-bottom: 6px; font-size: .82rem; }
-    .divider {
-      border: none; border-top: 1px solid var(--border);
-      margin: 28px 0;
-    }
-    .steps { text-align: left; }
-    .steps h3 { font-size: .9rem; font-weight: 600; margin-bottom: 12px; color: var(--text-muted); }
-    .step {
-      display: flex; gap: 12px; margin-bottom: 12px;
-      font-size: .88rem; line-height: 1.5;
-    }
-    .step-num {
-      width: 24px; height: 24px; flex-shrink: 0;
-      background: #eff6ff; color: var(--primary);
-      border-radius: 50%; display: flex; align-items: center; justify-content: center;
-      font-size: .78rem; font-weight: 700;
-    }
-    @media (max-width: 520px) {
-      .container { padding: 28px 20px; }
-    }
+    :root { --bg:#f7f8fa; --surface:#fff; --border:#e3e6eb; --text:#1a1d23; --text-muted:#6b7280; --primary:#2563eb; --primary-hover:#1d4ed8; --danger:#dc2626; --success:#16a34a; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; justify-content:center; padding:24px 16px; }
+    .container { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:40px 36px; width:100%; max-width:560px; box-shadow:0 4px 24px rgba(0,0,0,.07); height:fit-content; }
+    .logo { display:flex; align-items:center; gap:10px; margin-bottom:28px; }
+    .logo-icon { width:40px; height:40px; background:var(--primary); border-radius:10px; display:flex; align-items:center; justify-content:center; color:#fff; font-size:20px; }
+    .logo-text { font-size:1.1rem; font-weight:700; }
+    h1 { font-size:1.4rem; font-weight:700; margin-bottom:6px; }
+    .subtitle { color:var(--text-muted); font-size:.9rem; margin-bottom:32px; line-height:1.5; }
+    .field { margin-bottom:18px; }
+    .field label { display:flex; align-items:center; gap:6px; font-size:.82rem; font-weight:600; color:var(--text-muted); margin-bottom:7px; }
+    .field input[type=text], .field input[type=url], .field input[type=email], .field input[type=tel], .field input[type=password] { width:100%; padding:11px 13px; border:1px solid var(--border); border-radius:8px; font-size:.95rem; outline:none; transition:border .15s, box-shadow .15s; background:#fff; }
+    .field input:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(37,99,235,.1); }
+    .field input.error { border-color:var(--danger); }
+    .field input.valid { border-color:var(--success); }
+    .field-hint { display:flex; align-items:flex-start; gap:8px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px; font-size:.82rem; color:#1e40af; margin-top:7px; line-height:1.5; }
+    .field-hint .hint-icon { font-size:1rem; flex-shrink:0; }
+    .field-error { color:var(--danger); font-size:.8rem; margin-top:5px; display:none; }
+    .link-status { font-size:.82rem; margin-top:6px; line-height:1.5; display:none; padding:8px 10px; border-radius:8px; }
+    .link-status.ok  { display:block; background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; }
+    .link-status.bad { display:block; background:#fef2f2; border:1px solid #fecaca; color:#991b1b; }
+    .btn-submit { width:100%; padding:13px; background:var(--primary); color:#fff; border:none; border-radius:8px; font-size:1rem; font-weight:600; cursor:pointer; transition:background .15s; margin-top:8px; display:flex; align-items:center; justify-content:center; gap:8px; }
+    .btn-submit:hover:not(:disabled) { background:var(--primary-hover); }
+    .btn-submit:disabled { opacity:.55; cursor:not-allowed; }
+    .btn-note { font-size:.8rem; color:var(--text-muted); text-align:center; margin-top:8px; min-height:18px; }
+    .spinner { width:18px; height:18px; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:spin .7s linear infinite; display:none; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .form-error { background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:12px 14px; color:var(--danger); font-size:.88rem; margin-bottom:16px; display:none; }
+    .divider { border:none; border-top:1px solid var(--border); margin:28px 0; }
+
+    /* TUTORIAL */
+    .tutorial h2 { font-size:1.1rem; margin-bottom:4px; }
+    .tutorial > p { color:var(--text-muted); font-size:.88rem; margin-bottom:18px; line-height:1.5; }
+    .video-wrap { display:none; margin-bottom:22px; }
+    .video-frame { position:relative; width:100%; aspect-ratio:16/9; border-radius:10px; overflow:hidden; background:#000; border:1px solid var(--border); }
+    .video-frame iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+    .video-cap { font-size:.8rem; color:var(--text-muted); margin-top:6px; }
+    .method { border:1px solid var(--border); border-radius:10px; margin-bottom:12px; overflow:hidden; }
+    .method summary { cursor:pointer; padding:13px 16px; font-weight:600; font-size:.92rem; background:#fafbfc; list-style:none; display:flex; justify-content:space-between; gap:10px; }
+    .method summary::-webkit-details-marker { display:none; }
+    .method summary::after { content:'+'; color:var(--text-muted); font-weight:400; }
+    .method[open] summary::after { content:'–'; }
+    .method-body { padding:14px 16px 16px; font-size:.88rem; line-height:1.6; }
+    .method-tag { font-size:.75rem; font-weight:600; padding:2px 8px; border-radius:20px; background:#dcfce7; color:#166534; margin-left:6px; }
+    .method-tag.alt { background:#eff6ff; color:#1e40af; }
+    .step { display:flex; gap:12px; margin-bottom:10px; }
+    .step-num { width:24px; height:24px; flex-shrink:0; background:#eff6ff; color:var(--primary); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:.78rem; font-weight:700; margin-top:1px; }
+    .example { display:block; margin-top:6px; padding:8px 10px; background:#f3f4f6; border-radius:6px; font-family:Consolas,monospace; font-size:.78rem; word-break:break-all; }
+    .method a { color:var(--primary); }
+    .note { margin-top:10px; padding:9px 11px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; font-size:.82rem; color:#92400e; }
+
+    /* SUCCESS */
+    .success-screen { display:none; text-align:center; padding:16px 0; }
+    .success-icon { width:72px; height:72px; background:#dcfce7; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:36px; margin:0 auto 20px; }
+    .success-screen h2 { font-size:1.3rem; margin-bottom:10px; }
+    .success-screen p { color:var(--text-muted); font-size:.92rem; line-height:1.6; }
+    .success-detail { background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:14px 16px; margin:20px 0; text-align:left; font-size:.88rem; color:#166534; }
+    .success-detail strong { display:block; margin-bottom:6px; font-size:.82rem; }
+    .steps { text-align:left; }
+    .steps h3 { font-size:.9rem; margin-bottom:12px; color:var(--text-muted); }
+    @media (max-width:520px) { .container { padding:28px 20px; } }
   </style>
 </head>
 <body>
 <div class="container">
-  <div class="logo">
-    <div class="logo-icon">⭐</div>
-    <div class="logo-text">ReviewAdmin</div>
-  </div>
+  <div class="logo"><div class="logo-icon">⭐</div><div class="logo-text">ReviewAdmin</div></div>
 
   <!-- FORM -->
   <div id="form-section">
     <h1>Daftar QR Ulasan Bisnis</h1>
-    <p class="subtitle">Dapatkan QR Code dan link ulasan Google untuk bisnis Anda. Admin kami akan menghubungi Anda setelah pendaftaran diverifikasi.</p>
+    <p class="subtitle">Dapatkan QR Code ulasan Google untuk bisnis Anda. Admin kami akan menghubungi Anda setelah pendaftaran diverifikasi.</p>
 
     <div class="form-error" id="form-error"></div>
 
@@ -203,16 +87,14 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.submissions TO authenticated;
     </div>
 
     <div class="field">
-      <label>
-        🗺️ Share Link Google Maps <span style="color:var(--danger)">*</span>
-        <span style="cursor:help;color:var(--text-muted)" title="Cara mendapatkan share link">ⓘ</span>
-      </label>
-      <input type="url" id="f-link" placeholder="https://maps.app.goo.gl/..." />
+      <label>⭐ Link Minta Ulasan Google <span style="color:var(--danger)">*</span></label>
+      <input type="text" id="f-link" placeholder="https://g.page/r/.../review" autocomplete="off" />
+      <div class="link-status" id="link-status"></div>
       <div class="field-hint">
         <span class="hint-icon">💡</span>
-        <span>Cara mendapatkan link: Buka Google Maps → cari nama bisnis Anda → klik ikon <strong>Share</strong> → pilih <strong>Copy Link</strong> → paste di sini.</span>
+        <span>Harus link yang langsung membuka form ulasan, <strong>bukan</strong> link Share biasa dari Google Maps. Belum punya? Lihat <a href="#tutorial" style="color:inherit;font-weight:600">cara mendapatkan link</a> di bawah.</span>
       </div>
-      <div class="field-error" id="err-link">Share link Google Maps wajib diisi.</div>
+      <div class="field-error" id="err-link">Link ulasan wajib diisi.</div>
     </div>
 
     <hr class="divider" />
@@ -226,19 +108,14 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.submissions TO authenticated;
     <div class="field">
       <label>✉️ Email <span style="color:var(--danger)">*</span></label>
       <input type="email" id="f-email" placeholder="email@bisnis.com" />
-      <div class="field-hint">
-        <span class="hint-icon">🔑</span>
-        <span>Email ini akan digunakan sebagai akun login dashboard setelah diverifikasi admin.</span>
-      </div>
+      <div class="field-hint"><span class="hint-icon">🔑</span><span>Email ini dipakai sebagai akun login dashboard setelah diverifikasi admin.</span></div>
       <div class="field-error" id="err-email">Email valid wajib diisi.</div>
     </div>
+
     <div class="field">
       <label>🔒 Password <span style="color:var(--danger)">*</span></label>
       <input type="password" id="f-pass" placeholder="Minimal 6 karakter" autocomplete="new-password" />
-      <div class="field-hint">
-        <span class="hint-icon">🔑</span>
-        <span>Password ini dipakai untuk login dashboard. Hanya Anda yang tahu.</span>
-      </div>
+      <div class="field-hint"><span class="hint-icon">🔑</span><span>Password ini dipakai untuk login dashboard. Hanya Anda yang tahu.</span></div>
       <div class="field-error" id="err-pass">Password minimal 6 karakter.</div>
     </div>
 
@@ -251,15 +128,60 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.submissions TO authenticated;
     <div class="field" style="margin-top:4px">
       <label style="display:flex;gap:10px;align-items:flex-start;font-weight:400;cursor:pointer;line-height:1.5">
         <input type="checkbox" id="f-terms" style="width:auto;padding:0;margin-top:3px;flex-shrink:0" />
-        <span>Saya setuju data saya (nama bisnis, link Google Maps, nama kontak, email, dan nomor HP) disimpan oleh tim <strong>SLi Project</strong> untuk keperluan layanan QR ulasan, serta untuk dihubungi terkait informasi dan penawaran produk SLi Project.</span>
+        <span>Saya setuju data saya (nama bisnis, link ulasan Google, nama kontak, email, dan nomor HP) disimpan oleh tim <strong>SLi Project</strong> untuk keperluan layanan QR ulasan, serta untuk dihubungi terkait informasi dan penawaran produk SLi Project.</span>
       </label>
       <div class="field-error" id="err-terms">Anda harus menyetujui ketentuan ini untuk mendaftar.</div>
     </div>
 
-    <button class="btn-submit" id="btn-submit" onclick="handleSubmit()">
+    <button class="btn-submit" id="btn-submit" onclick="handleSubmit()" disabled>
       <span class="spinner" id="spinner"></span>
       <span id="btn-label">Kirim Pendaftaran</span>
     </button>
+    <div class="btn-note" id="btn-note">Tombol aktif setelah link ulasan yang benar diisi.</div>
+
+    <hr class="divider" />
+
+    <!-- TUTORIAL -->
+    <div class="tutorial" id="tutorial">
+      <h2>Cara mendapatkan link ulasan</h2>
+      <p>Pilih salah satu cara. Cara 1 paling mudah kalau Anda pengelola profil bisnisnya.</p>
+
+      <div class="video-wrap" id="video-wrap">
+        <div class="video-frame" id="video-frame"></div>
+        <div class="video-cap">Video tutorial: cara 1, lewat akun pengelola bisnis.</div>
+      </div>
+
+      <details class="method" open>
+        <summary><span>Cara 1: lewat akun pemilik bisnis <span class="method-tag">Disarankan</span></span></summary>
+        <div class="method-body">
+          <div class="step"><div class="step-num">1</div><div>Masuk ke akun Google yang mengelola profil bisnis Anda.</div></div>
+          <div class="step"><div class="step-num">2</div><div>Cari nama bisnis Anda di Google atau Google Maps. Panel pengelola akan muncul di atas hasil pencarian.</div></div>
+          <div class="step"><div class="step-num">3</div><div>Ketuk tombol untuk meminta ulasan. Namanya bisa <strong>Minta ulasan</strong> atau <strong>Dapatkan lebih banyak ulasan</strong>, tergantung tampilan akun Anda.</div></div>
+          <div class="step"><div class="step-num">4</div><div>Salin link yang muncul, lalu tempel di kolom link pada form ini.</div></div>
+          <span class="example">Bentuknya: https://g.page/r/Cxxxxxxxxxx/review</span>
+        </div>
+      </details>
+
+      <details class="method">
+        <summary><span>Cara 2: tanpa akun pemilik, pakai Place ID <span class="method-tag alt">Alternatif</span></span></summary>
+        <div class="method-body">
+          <div class="step"><div class="step-num">1</div><div>Buka <a href="https://developers.google.com/maps/documentation/places/web-service/place-id" target="_blank" rel="noopener">halaman Place ID Finder resmi Google</a> di tab baru.</div></div>
+          <div class="step"><div class="step-num">2</div><div>Di kotak pencarian peta, ketik nama bisnis Anda dan pilih dari daftar yang muncul. Tambahkan nama kota supaya tidak tertukar dengan bisnis lain.</div></div>
+          <div class="step"><div class="step-num">3</div><div>Salin kode <strong>Place ID</strong> yang ditampilkan. Kode ini diawali huruf <strong>ChIJ</strong>.</div></div>
+          <div class="step"><div class="step-num">4</div><div>Susun link-nya dengan menempelkan kode itu di ujung alamat berikut, lalu tempel hasilnya di form ini.
+            <span class="example">https://search.google.com/local/writereview?placeid=KODE_ANDA</span></div></div>
+          <div class="step"><div class="step-num">5</div><div>Cek dulu: buka link yang sudah disusun di tab baru. Kalau form ulasan bisnis Anda terbuka, link sudah benar.</div></div>
+          <div class="note">Kode Place ID Anda juga boleh ditempel langsung di kolom link, tanpa alamat di depannya.</div>
+        </div>
+      </details>
+
+      <details class="method">
+        <summary><span>Link yang tidak bisa dipakai</span></summary>
+        <div class="method-body">
+          Link dari tombol <strong>Share</strong> / <strong>Bagikan</strong> di Google Maps (<code>maps.app.goo.gl/...</code>) hanya membuka halaman bisnis, bukan form ulasan. Karena itu link tersebut ditolak di form ini.
+        </div>
+      </details>
+    </div>
   </div>
 
   <!-- SUCCESS -->
@@ -274,9 +196,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.submissions TO authenticated;
     <hr class="divider" />
     <div class="steps">
       <h3>Langkah selanjutnya:</h3>
-      <div class="step"><div class="step-num">1</div><div>Admin memverifikasi data bisnis Anda di Google Maps.</div></div>
+      <div class="step"><div class="step-num">1</div><div>Admin memeriksa data bisnis dan link ulasan Anda.</div></div>
       <div class="step"><div class="step-num">2</div><div>Setelah disetujui, login ke dashboard memakai email dan password yang Anda buat tadi.</div></div>
-      <div class="step"><div class="step-num">3</div><div>Login dan download QR Code ulasan bisnis Anda.</div></div>
+      <div class="step"><div class="step-num">3</div><div>Download QR Code ulasan bisnis Anda.</div></div>
     </div>
   </div>
 </div>
@@ -286,12 +208,76 @@ const SUPA_URL = 'https://hispospcvpzlxmzktdze.supabase.co';
 const SUPA_KEY = 'sb_publishable_EaDQx6bdx2euu8tQuQjmuQ_rEdeAK14';
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
 
-function showErr(id, show) {
-  document.getElementById(id).style.display = show ? 'block' : 'none';
+// ═══ VALIDASI LINK ═══
+// Hasil: { ok, msg }
+function checkLink(raw) {
+  const v = String(raw || '').trim();
+  if (!v) return { empty: true, ok: false };
+  if (/^ChIJ[A-Za-z0-9_-]{20,}$/.test(v)) return { ok: true, msg: 'Place ID terbaca. Link ulasan akan dibuat dari kode ini.' };
+  let u;
+  try { u = new URL(v); } catch (e) {
+    return { ok: false, msg: 'Ini bukan link. Tempel link lengkap yang diawali https://, atau kode Place ID yang diawali ChIJ.' };
+  }
+  const host = u.hostname.toLowerCase();
+  const full = decodeURIComponent(u.href);
+  if (host === 'g.page' && /^\/r\/[^/]+\/review\/?$/i.test(u.pathname)) return { ok: true, msg: 'Link minta ulasan dari pemilik terbaca.' };
+  if (host === 'search.google.com' && /^\/local\/(writereview|reviews)/i.test(u.pathname) && /placeid=ChIJ[\w-]{20,}/i.test(u.search)) return { ok: true, msg: 'Link Place ID terbaca.' };
+  if (/(^|\.)google\.[a-z.]+$/.test(host) && /\/maps/i.test(u.pathname) && /place_id[:=]ChIJ[\w-]{20,}/i.test(full)) return { ok: true, msg: 'Link Place ID terbaca.' };
+  if (/^(maps\.app\.goo\.gl|goo\.gl|g\.co)$/.test(host) || (/(^|\.)google\.[a-z.]+$/.test(host) && /\/maps/i.test(u.pathname))) {
+    return { ok: false, msg: 'Ini link Share biasa dari Google Maps. Link ini hanya membuka halaman bisnis, bukan form ulasan. Pakai link minta ulasan (g.page/r/.../review) atau link Place ID. Caranya ada di bawah.' };
+  }
+  return { ok: false, msg: 'Link tidak dikenali. Pakai link minta ulasan (g.page/r/.../review) atau link Place ID (…writereview?placeid=ChIJ…).' };
 }
-function setInput(id, hasError) {
-  document.getElementById(id).classList.toggle('error', hasError);
+
+let linkOk = false;
+function refreshLink() {
+  const input = document.getElementById('f-link');
+  const box = document.getElementById('link-status');
+  const r = checkLink(input.value);
+  linkOk = !!r.ok;
+  input.classList.toggle('valid', !!r.ok);
+  input.classList.toggle('error', !r.ok && !r.empty);
+  document.getElementById('err-link').style.display = 'none';
+  if (r.empty) { box.className = 'link-status'; box.textContent = ''; }
+  else { box.className = 'link-status ' + (r.ok ? 'ok' : 'bad'); box.textContent = (r.ok ? '✅ ' : '⚠️ ') + r.msg; }
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = !linkOk;
+  document.getElementById('btn-note').textContent = linkOk ? '' : 'Tombol aktif setelah link ulasan yang benar diisi.';
 }
+document.getElementById('f-link').addEventListener('input', refreshLink);
+
+// ═══ VIDEO TUTORIAL (diatur superadmin) ═══
+function youtubeEmbed(url) {
+  try {
+    const u = new URL(String(url).trim());
+    const h = u.hostname.replace(/^www\.|^m\./, '');
+    let id = null;
+    if (h === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+    else if (h === 'youtube.com' || h === 'youtube-nocookie.com') {
+      if (u.pathname === '/watch') id = u.searchParams.get('v');
+      else { const m = u.pathname.match(/^\/(shorts|embed|live)\/([\w-]{11})/); if (m) id = m[2]; }
+    }
+    return id && /^[\w-]{11}$/.test(id) ? 'https://www.youtube-nocookie.com/embed/' + id : null;
+  } catch (e) { return null; }
+}
+async function loadVideo() {
+  try {
+    const { data, error } = await sb.from('app_settings').select('value').eq('key', 'tutorial_video_url').maybeSingle();
+    if (error || !data || !data.value) return;       // kosong: video disembunyikan
+    const src = youtubeEmbed(data.value);
+    if (!src) return;
+    const f = document.createElement('iframe');
+    f.src = src; f.title = 'Video tutorial'; f.loading = 'lazy';
+    f.allow = 'accelerometer; encrypted-media; gyroscope; picture-in-picture'; f.allowFullscreen = true;
+    document.getElementById('video-frame').appendChild(f);
+    document.getElementById('video-wrap').style.display = 'block';
+  } catch (e) { /* tetap sembunyikan */ }
+}
+loadVideo();
+
+// ═══ KIRIM ═══
+function showErr(id, show) { document.getElementById(id).style.display = show ? 'block' : 'none'; }
+function setInput(id, bad) { document.getElementById(id).classList.toggle('error', bad); }
 
 async function handleSubmit() {
   const biz   = document.getElementById('f-biz').value.trim();
@@ -302,18 +288,15 @@ async function handleSubmit() {
   const pass  = document.getElementById('f-pass').value;
   const terms = document.getElementById('f-terms').checked;
 
-  // Clear errors
   ['err-biz','err-link','err-name','err-email','err-phone','err-pass','err-terms'].forEach(id => showErr(id, false));
-  ['f-biz','f-link','f-name','f-email','f-phone','f-pass'].forEach(id => setInput(id, false));
+  ['f-biz','f-name','f-email','f-phone','f-pass'].forEach(id => setInput(id, false));
   document.getElementById('form-error').style.display = 'none';
 
   let valid = true;
   if (!biz)   { showErr('err-biz', true);   setInput('f-biz', true);   valid = false; }
-  if (!link)  { showErr('err-link', true);  setInput('f-link', true);  valid = false; }
+  if (!checkLink(link).ok) { showErr('err-link', true); document.getElementById('err-link').textContent = 'Isi link ulasan yang benar dulu.'; valid = false; }
   if (!name)  { showErr('err-name', true);  setInput('f-name', true);  valid = false; }
-  if (!email || !/\S+@\S+\.\S+/.test(email)) {
-    showErr('err-email', true); setInput('f-email', true); valid = false;
-  }
+  if (!email || !/\S+@\S+\.\S+/.test(email)) { showErr('err-email', true); setInput('f-email', true); valid = false; }
   if (!phone) { showErr('err-phone', true); setInput('f-phone', true); valid = false; }
   if (pass.length < 6) { showErr('err-pass', true); setInput('f-pass', true); valid = false; }
   if (!terms) { showErr('err-terms', true); valid = false; }
@@ -322,59 +305,41 @@ async function handleSubmit() {
   const btn = document.getElementById('btn-submit');
   const spinner = document.getElementById('spinner');
   const label = document.getElementById('btn-label');
-  btn.disabled = true;
-  spinner.style.display = 'block';
-  label.textContent = 'Mengirim...';
+  btn.disabled = true; spinner.style.display = 'block'; label.textContent = 'Mengirim...';
 
   try {
-    const { data: su, error: suErr } = await sb.auth.signUp({
-      email, password: pass,
-      options: { data: { display_name: name, phone } }
-    });
+    const { data: su, error: suErr } = await sb.auth.signUp({ email, password: pass, options: { data: { display_name: name, phone } } });
     if (suErr) throw suErr;
-    if (!su.user || (su.user.identities && su.user.identities.length === 0)) {
-      throw new Error('Email ini sudah terdaftar. Gunakan email lain.');
-    }
+    if (!su.user || (su.user.identities && su.user.identities.length === 0)) throw new Error('Email ini sudah terdaftar. Gunakan email lain.');
     await sb.auth.signOut();
 
     const { error } = await sb.from('submissions').insert({
-      user_id:       su.user.id,
+      user_id: su.user.id,
       terms_accepted_at: new Date().toISOString(),
-      business_name: biz,
-      share_link:    link,
-      contact_name:  name,
-      contact_email: email,
-      contact_phone: phone,
-      status:        'pending'
+      business_name: biz, share_link: link,
+      contact_name: name, contact_email: email, contact_phone: phone,
+      status: 'pending'
     });
-
     if (error) throw error;
 
-    // Show success
     document.getElementById('form-section').style.display = 'none';
     document.getElementById('success-screen').style.display = 'block';
-    document.getElementById('success-summary').innerHTML = `
-      <div style="margin-top:4px">🏪 <strong>${esc(biz)}</strong></div>
-      <div>✉️ ${esc(email)}</div>
-      <div>📱 ${esc(phone)}</div>
-    `;
+    document.getElementById('success-summary').innerHTML =
+      `<div style="margin-top:4px">🏪 <strong>${esc(biz)}</strong></div><div>✉️ ${esc(email)}</div><div>📱 ${esc(phone)}</div>`;
+    window.scrollTo(0, 0);
   } catch (err) {
-    const errEl = document.getElementById('form-error');
-    errEl.textContent = 'Gagal mengirim: ' + (err.message || 'Coba lagi beberapa saat.');
-    errEl.style.display = 'block';
-    btn.disabled = false;
-    spinner.style.display = 'none';
-    label.textContent = 'Kirim Pendaftaran';
+    const el = document.getElementById('form-error');
+    el.textContent = 'Gagal mengirim: ' + (err.message || 'Coba lagi beberapa saat.');
+    el.style.display = 'block';
+    spinner.style.display = 'none'; label.textContent = 'Kirim Pendaftaran';
+    btn.disabled = !linkOk;
   }
 }
 
-function esc(s) {
-  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
-// Enter key submit
 document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && document.activeElement.tagName === 'INPUT') handleSubmit();
+  if (e.key === 'Enter' && document.activeElement.tagName === 'INPUT' && document.activeElement.type !== 'checkbox' && linkOk) handleSubmit();
 });
 </script>
 </body>
