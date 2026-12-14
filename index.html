@@ -201,6 +201,14 @@
     <!-- ADMIN: Dashboard -->
     <div class="page" id="page-dashboard">
       <div class="page-header"><h2>Dasbor</h2><p>Ringkasan data sistem.</p></div>
+      <div class="card">
+        <div class="card-header"><h3>Link Pendaftaran Client</h3></div>
+        <div style="padding:16px 20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <input class="search-bar" id="register-link" readonly style="flex:1;min-width:240px" />
+          <button class="btn btn-blue" onclick="copyRegisterLink()">Salin Link</button>
+          <a class="btn btn-outline" id="register-open" target="_blank" style="text-decoration:none;display:inline-block">Buka</a>
+        </div>
+      </div>
       <div class="stats-grid">
         <div class="stat-card"><div class="stat-label">Total Lokasi</div><div class="stat-value" id="stat-lokasi">—</div></div>
         <div class="stat-card"><div class="stat-label">Total Client</div><div class="stat-value" id="stat-client">—</div></div>
@@ -502,7 +510,16 @@ function showPage(id) {
 }
 
 // ═══════════════ ADMIN DASHBOARD ═══════════════
+function registerUrl() { return new URL('register.html', location.href).href; }
+async function copyRegisterLink() {
+  const url = registerUrl();
+  try { await navigator.clipboard.writeText(url); toast('Link pendaftaran disalin.'); }
+  catch (e) { document.getElementById('register-link').select(); toast('Tekan Ctrl+C untuk menyalin.'); }
+}
+
 async function loadDashboard() {
+  document.getElementById('register-link').value = registerUrl();
+  document.getElementById('register-open').href = registerUrl();
   const [{ count: cLok }, { count: cCli }, { count: cPend }] = await Promise.all([
     sb.from('locations').select('*', { count: 'exact', head: true }),
     sb.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'client'),
